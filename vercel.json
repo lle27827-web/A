@@ -93,6 +93,26 @@
       }
     },
     {
+  "source": "/manifest.webmanifest",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/icon-192.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/icon-512.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/maskable-512.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/apple-touch-icon.png",
+  "destination": { "service": "task-manager" }
+},
+    {
       "source": "/(.*)",
       "destination": {
         "service": "task-manager"
