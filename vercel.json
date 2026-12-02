@@ -45,7 +45,7 @@
       "outputDirectory": "dist/public",
       "routes": [
         {
-          "src": "^/(?!api(?:/|$)|assets(?:/|$)|favicon\\.svg$|logo\\.svg$|robots\\.txt$|index\\.html$|manifest\\.webmanifest$|icon-192\\.png$|icon-512\\.png$|maskable-512\\.png$|apple-touch-icon\\.png$).*$",
+         "src": "^/(?!api(?:/|$)|assets(?:/|$)|favicon\\.svg$|logo\\.svg$|robots\\.txt$|index\\.html$|manifest\\.webmanifest$|icon-192\\.png$|icon-512\\.png$|maskable-512\\.png$|apple-touch-icon\\.png$|\\.well-known/assetlinks\\.json$).*$",
           "methods": [
             "GET",
             "HEAD"
@@ -113,6 +113,10 @@
   "source": "/apple-touch-icon.png",
   "destination": { "service": "task-manager" }
 },
+  {
+  "source": "/.well-known/assetlinks.json",
+  "destination": { "service": "task-manager" }
+},  
     {
       "source": "/(.*)",
       "destination": {
