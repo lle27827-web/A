@@ -1,9 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
+  "headers": [
     {
-      "path": "/api/retention/cleanup",
-      "schedule": "0 3 * * 0"
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
     }
   ],
   "services": {
@@ -28,8 +45,11 @@
       "outputDirectory": "dist/public",
       "routes": [
         {
-          "src": "^/(?!api(?:/|$)|assets(?:/|$)|favicon\\.svg$|logo\\.svg$|robots\\.txt$|index\\.html$).*$",
-          "methods": ["GET", "HEAD"],
+         "src": "^/(?!api(?:/|$)|assets(?:/|$)|favicon\\.svg$|logo\\.svg$|robots\\.txt$|index\\.html$|manifest\\.webmanifest$|icon-192\\.png$|icon-512\\.png$|maskable-512\\.png$|apple-touch-icon\\.png$|\\.well-known/assetlinks\\.json$).*$",
+          "methods": [
+            "GET",
+            "HEAD"
+          ],
           "dest": "/index.html",
           "transforms": [
             {
@@ -73,6 +93,30 @@
         "service": "task-manager"
       }
     },
+    {
+  "source": "/manifest.webmanifest",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/icon-192.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/icon-512.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/maskable-512.png",
+  "destination": { "service": "task-manager" }
+},
+{
+  "source": "/apple-touch-icon.png",
+  "destination": { "service": "task-manager" }
+},
+  {
+  "source": "/.well-known/assetlinks.json",
+  "destination": { "service": "task-manager" }
+},  
     {
       "source": "/(.*)",
       "destination": {

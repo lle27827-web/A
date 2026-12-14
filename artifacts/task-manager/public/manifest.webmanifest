@@ -1,19 +1,17 @@
 {
   "name": "Sổ Công",
   "short_name": "Sổ Công",
-  "description": "Chấm công và quản lý cơ sở.",
+  "description": "Quản lý nhân viên, chấm công, thẻ liệu trình, lương và doanh thu.",
   "lang": "vi",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#e6c45f",
   "theme_color": "#e6c45f",
   "icons": [
-    {
-      "src": "./favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
