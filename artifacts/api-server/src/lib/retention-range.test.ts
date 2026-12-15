@@ -29,6 +29,7 @@ test("retention date range includes both boundary days", () => {
 test("partitioned history deletion archives card use before tombstoning selected rows", () => {
   const range = { fromDate: "2026-10-11", toDate: "2026-10-15" };
   const baseSession = {
+    businessId: "11111111-1111-4111-8111-111111111111",
     memberId: 7,
     employeeName: "Technician",
     customerName: "Customer",
@@ -75,6 +76,7 @@ test("partitioned history deletion archives card use before tombstoning selected
     ["attendance", "delete"],
   ]);
   assert.deepEqual(result.mutations[0]?.payload, {
+    businessId: "11111111-1111-4111-8111-111111111111",
     sourceSessionId: 10,
     cardId: 21,
     ...baseSession,
