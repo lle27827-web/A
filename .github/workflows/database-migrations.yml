@@ -97,28 +97,6 @@ jobs:
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "Three encrypted, structurally readable backups are ready."
 
-      - name: Apply reviewed schema migrations to DB1, DB2 and DB3
-        env:
-          DATABASE_URL_1: ${{ secrets.NEON_DB1_DIRECT_URL }}
-          DATABASE_URL_2: ${{ secrets.NEON_DB2_DIRECT_URL }}
-          DATABASE_URL_3: ${{ secrets.NEON_DB3_DIRECT_URL }}
-          NEON_DB1_DIRECT_URL: ${{ secrets.NEON_DB1_DIRECT_URL }}
-          NEON_DB2_DIRECT_URL: ${{ secrets.NEON_DB2_DIRECT_URL }}
-          NEON_DB3_DIRECT_URL: ${{ secrets.NEON_DB3_DIRECT_URL }}
-        run: |
-          set -euo pipefail
-          pnpm --filter @workspace/db run migrate:all-vercel-stores
-          pnpm --filter @workspace/db run migrate:verify-stores
-
-      - name: Retain encrypted backups as a workflow artifact
-        if: always() && steps.backup.outputs.ready == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: encrypted-neon-backups-${{ github.run_id }}
-          path: ${{ runner.temp }}/database-backups/*.age
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Remove temporary backup files
         if: always()
         run: rm -rf "$RUNNER_TEMP/database-backups"
