@@ -4391,3 +4391,17 @@ body:has(.modal-backdrop) .screen-nav {
     line-height: 1.45;
   }
 }
+
+/* Keep the month/day navigation arrows visibly black on the revenue cards. */
+.revenue-period-arrow {
+  color: #000 !important;
+}
+.revenue-period-arrow svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  color: #000 !important;
+  stroke: #000 !important;
+  stroke-width: 3;
+  flex: 0 0 auto;
+}
