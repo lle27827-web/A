@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getGetMassageSummaryQueryKey, useGetMassageSummary } from '@workspace/api-client-react';
-import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronDown, CreditCard, Sparkles, Users } from 'lucide-react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { useShell } from '@/components/app-shell';
 import { DatePickerDialog } from '@/components/date-picker-dialog';
@@ -116,7 +116,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                     <div className="revenue-month-navigation">
                       <button type="button" className="revenue-period-arrow" aria-label="Tháng trước" data-testid="button-revenue-month-previous"
                         onClick={() => navigateToRevenueDate(shiftRevenueDateMonth(date, -1, today))}>
-                        <ChevronLeft size={19} aria-hidden="true" />
+                        <span className="revenue-period-arrow-glyph" aria-hidden="true">‹</span>
                       </button>
                       <h2 id="rev-title" className="rev-label rev-label-key">
                         Tổng doanh thu cơ sở ·{' '}
@@ -128,7 +128,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                       <button type="button" className="revenue-period-arrow" aria-label="Tháng sau" data-testid="button-revenue-month-next"
                         disabled={month >= currentMonth}
                         onClick={() => navigateToRevenueDate(shiftRevenueDateMonth(date, 1, today))}>
-                        <ChevronRight size={19} aria-hidden="true" />
+                        <span className="revenue-period-arrow-glyph" aria-hidden="true">›</span>
                       </button>
                     </div>
                     <p
