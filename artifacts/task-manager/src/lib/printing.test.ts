@@ -211,9 +211,9 @@ test('settings previews show separate card, sale, top-up and attendance template
 });
 
 test('legacy print preferences migrate only non-business settings and discard old phone fields', () => {
-  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintCardSales, true);
-  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintCardTopUps, true);
-  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintServiceSessions, true);
+  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintCardSales, false);
+  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintCardTopUps, false);
+  assert.equal(DEFAULT_PRINT_PREFERENCES.autoPrintServiceSessions, false);
 
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const values = new Map<string, string>([['so-cong:print-settings:owner-1', JSON.stringify({
@@ -231,14 +231,14 @@ test('legacy print preferences migrate only non-business settings and discard ol
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage } });
   try {
     const preferences = readPrintPreferences('owner-1', 'business-a');
-    assert.equal(preferences.autoPrintCardSales, true);
-    assert.equal(preferences.autoPrintCardTopUps, true);
-    assert.equal(preferences.autoPrintServiceSessions, true);
+    assert.equal(preferences.autoPrintCardSales, false);
+    assert.equal(preferences.autoPrintCardTopUps, false);
+    assert.equal(preferences.autoPrintServiceSessions, false);
     assert.equal(preferences.paperSize, 'a4');
     assert.equal(preferences.facilityPhone, '');
     assert.equal(values.has('so-cong:print-settings:owner-1'), false);
     const saved = JSON.parse(values.get('so-cong:print-settings:v3:owner-1:business-a') ?? '{}');
-    assert.equal(saved.autoPrintCardTopUps, true);
+    assert.equal(saved.autoPrintCardTopUps, false);
     assert.equal('facilityPhone' in saved, false);
   } finally {
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
