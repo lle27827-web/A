@@ -35,6 +35,12 @@ jobs:
           pnpm install --frozen-lockfile
 
       - name: Run automated tests
+        env:
+          # Unit tests import the DB runtime but must never connect to a real database.
+          # Use a syntactically valid local-only URL so module initialization is deterministic.
+          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
+          DATABASE_URL_2: postgres://ci:ci@127.0.0.1:5432/ci
+          DATABASE_FAILOVER_COORDINATOR_BACKEND: database_url
         run: pnpm test
 
       - name: Run TypeScript checks
