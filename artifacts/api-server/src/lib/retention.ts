@@ -186,6 +186,7 @@ export function isWithinRetentionDateRange(workDate: string, range: RetentionDat
 type AttendanceHistoryRow = Pick<typeof attendanceTable.$inferSelect, "id" | "workDate">;
 type ServiceHistoryRow = Pick<
   typeof serviceSessionsTable.$inferSelect,
+  | "businessId"
   | "id"
   | "cardId"
   | "memberId"
@@ -219,6 +220,7 @@ export function buildPartitionedHistoryDeleteMutations(
   );
   const mutations = [
     ...cardUsesToArchive.map((row) => upsertMutation("card_usage_history", row.id, {
+      businessId: row.businessId,
       sourceSessionId: row.id,
       cardId: row.cardId!,
       memberId: row.memberId,
