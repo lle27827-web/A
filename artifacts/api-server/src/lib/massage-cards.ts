@@ -121,8 +121,8 @@ export function validatedCardPayment(input: { purchasePaymentMethod?: string | n
   if (paymentMethod !== "cash" && paymentMethod !== "transfer") {
     throw new MassageError(400, "Chọn tiền mặt hoặc chuyển khoản cho giao dịch thẻ.");
   }
-  if (!sellerName || sellerName.length > 120) {
-    throw new MassageError(400, "Nhập tên người bán hoặc nạp thẻ.");
+  if (sellerName.length > 120) {
+    throw new MassageError(400, "Tên người bán không được vượt quá 120 ký tự.");
   }
-  return { purchasePaymentMethod: paymentMethod as "cash" | "transfer", sellerName };
+  return { purchasePaymentMethod: paymentMethod as "cash" | "transfer", sellerName: sellerName || null };
 }
