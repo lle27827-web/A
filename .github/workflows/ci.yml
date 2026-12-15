@@ -41,7 +41,7 @@ jobs:
           DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
           DATABASE_URL_2: postgres://ci:ci@127.0.0.1:5432/ci
           DATABASE_FAILOVER_COORDINATOR_BACKEND: database_url
-        run: pnpm test
+        run: pnpm test:ci
 
       - name: Run TypeScript checks
         run: pnpm typecheck
