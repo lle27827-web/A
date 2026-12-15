@@ -37,7 +37,7 @@ test("guests can read only health and auth status, never employee data", () => {
   }
 });
 
-test("personal routes require a verified session but never require facility ownership", async () => {
+test("personal routes require a verified session and fail closed when billing storage is unavailable", async () => {
   for (const userId of [null, "synthetic_verified_account"]) {
     let status = 200, nextCalled = false;
     const req = {
@@ -51,8 +51,11 @@ test("personal routes require a verified session but never require facility owne
     } as unknown as Request;
     const res = { locals: {}, set() { return this; }, status(code: number) { status = code; return this; }, json() { return this; } } as unknown as Response;
     await apiAuthorizationGate(req, res, () => { nextCalled = true; });
-    assert.equal(nextCalled, Boolean(userId));
-    assert.equal(status, userId ? 200 : 401);
+    // The isolated CI database is intentionally unreachable. A verified
+    // session must pass authentication and reach the billing gate, which
+    // fails closed with 503; guests must be rejected before that gate.
+    assert.equal(nextCalled, false);
+    assert.equal(status, userId ? 503 : 401);
     assert.equal(res.locals.personalUserId, userId ?? undefined);
   }
 });
