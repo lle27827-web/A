@@ -116,7 +116,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                     <div className="revenue-month-navigation">
                       <button type="button" className="revenue-period-arrow" aria-label="Tháng trước" data-testid="button-revenue-month-previous"
                         onClick={() => navigateToRevenueDate(shiftRevenueDateMonth(date, -1, today))}>
-                        <ChevronLeft size={19} aria-hidden="true" />
+                        <ChevronLeft size={24} strokeWidth={3} aria-hidden="true" />
                       </button>
                       <h2 id="rev-title" className="rev-label rev-label-key">
                         Tổng doanh thu cơ sở ·{' '}
@@ -128,7 +128,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                       <button type="button" className="revenue-period-arrow" aria-label="Tháng sau" data-testid="button-revenue-month-next"
                         disabled={month >= currentMonth}
                         onClick={() => navigateToRevenueDate(shiftRevenueDateMonth(date, 1, today))}>
-                        <ChevronRight size={19} aria-hidden="true" />
+                        <ChevronRight size={24} strokeWidth={3} aria-hidden="true" />
                       </button>
                     </div>
                     <p
@@ -194,7 +194,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                     <div className="revenue-day-navigation">
                       <button type="button" className="revenue-period-arrow" aria-label="Ngày trước" data-testid="button-revenue-previous-day"
                         onClick={() => navigateToRevenueDate(shiftRevenueDate(date, -1, today))}>
-                        <ChevronLeft size={19} aria-hidden="true" />
+                        <ChevronLeft size={24} strokeWidth={3} aria-hidden="true" />
                       </button>
                       <h2 id="rev-day-title" className="rev-label rev-label-key">
                         Tổng doanh thu ngày ·{' '}
@@ -206,7 +206,7 @@ export default function HomePage({ revenueOnly = false }: { revenueOnly?: boolea
                       <button type="button" className="revenue-period-arrow" aria-label="Ngày sau" data-testid="button-revenue-next-day"
                         disabled={date >= today}
                         onClick={() => navigateToRevenueDate(shiftRevenueDate(date, 1, today))}>
-                        <ChevronRight size={19} aria-hidden="true" />
+                        <ChevronRight size={24} strokeWidth={3} aria-hidden="true" />
                       </button>
                     </div>
                     <p
