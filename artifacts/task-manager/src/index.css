@@ -4411,3 +4411,19 @@ body:has(.modal-backdrop) .screen-nav {
   color: #000 !important;
   stroke: #000 !important;
 }
+
+
+/* Revenue navigation uses text glyphs so arrows remain visible even if SVG icons are suppressed. */
+.revenue-period-card .revenue-period-arrow {
+  color: #000 !important;
+  opacity: 1 !important;
+}
+.revenue-period-card .revenue-period-arrow-glyph {
+  display: block !important;
+  color: #000 !important;
+  font-family: Arial, sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1;
+  visibility: visible !important;
+}
