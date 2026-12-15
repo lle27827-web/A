@@ -1,0 +1,124 @@
+name: Backup and migrate production databases
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Confirm that you reviewed the target databases and intend to run migrations"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  backup-and-migrate:
+    if: ${{ inputs.confirm == true }}
+    runs-on: ubuntu-latest
+    environment: database-migrations
+    timeout-minutes: 60
+    steps:
+      - name: Check out main only
+        uses: actions/checkout@11bd71901bbe5b1636e8e162db84b466c27e18ce
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js 24 and pnpm
+        uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
+        with:
+          node-version: 24
+
+      - name: Install PostgreSQL client and age
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client age
+          corepack enable
+          corepack prepare pnpm@10.26.1 --activate
+          pnpm install --frozen-lockfile --filter @workspace/db...
+
+      - name: Validate migration configuration without printing credentials
+        env:
+          DATABASE_URL_1: ${{ secrets.NEON_DB1_DIRECT_URL }}
+          DATABASE_URL_2: ${{ secrets.NEON_DB2_DIRECT_URL }}
+          DATABASE_URL_3: ${{ secrets.NEON_DB3_DIRECT_URL }}
+          NEON_DB1_DIRECT_URL: ${{ secrets.NEON_DB1_DIRECT_URL }}
+          NEON_DB2_DIRECT_URL: ${{ secrets.NEON_DB2_DIRECT_URL }}
+          NEON_DB3_DIRECT_URL: ${{ secrets.NEON_DB3_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {
+            assertThreeDistinctStores,
+            resolveConfiguredStores,
+            resolveDirectConfiguredStores,
+          } from "./lib/db/scripts/vercel-stores.mjs";
+          const stores = resolveConfiguredStores(process.env);
+          assertThreeDistinctStores(stores);
+          const direct = resolveDirectConfiguredStores(process.env);
+          if (direct.length !== 3) throw new Error("Expected exactly three direct database targets.");
+          console.log("Validated three distinct direct PostgreSQL targets.");
+          NODE
+
+      - name: Create and encrypt verified backups before any migration
+        id: backup
+        env:
+          DATABASE_URL_1: ${{ secrets.NEON_DB1_DIRECT_URL }}
+          DATABASE_URL_2: ${{ secrets.NEON_DB2_DIRECT_URL }}
+          DATABASE_URL_3: ${{ secrets.NEON_DB3_DIRECT_URL }}
+          DB_BACKUP_AGE_RECIPIENT: ${{ vars.DB_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          : "${DB_BACKUP_AGE_RECIPIENT:?Set the repository variable DB_BACKUP_AGE_RECIPIENT to an age public recipient}"
+          backup_dir="$RUNNER_TEMP/database-backups"
+          mkdir -m 700 -p "$backup_dir"
+          umask 077
+          for db in 1 2 3; do
+            dump="$backup_dir/db${db}.dump"
+            encrypted="$backup_dir/db${db}.dump.age"
+            case "$db" in
+              1) connection="$DATABASE_URL_1" ;;
+              2) connection="$DATABASE_URL_2" ;;
+              3) connection="$DATABASE_URL_3" ;;
+            esac
+            test -n "$connection"
+            PGDATABASE="$connection" pg_dump --no-owner --no-acl --format=custom --file="$dump"
+            pg_restore --list "$dump" >/dev/null
+            age --encrypt --recipient "$DB_BACKUP_AGE_RECIPIENT" --output "$encrypted" "$dump"
+            test -s "$encrypted"
+            rm -f "$dump"
+            unset connection
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "Three encrypted, structurally readable backups are ready."
+
+      - name: Apply reviewed schema migrations to DB1, DB2 and DB3
+        env:
+          DATABASE_URL_1: ${{ secrets.NEON_DB1_DIRECT_URL }}
+          DATABASE_URL_2: ${{ secrets.NEON_DB2_DIRECT_URL }}
+          DATABASE_URL_3: ${{ secrets.NEON_DB3_DIRECT_URL }}
+          NEON_DB1_DIRECT_URL: ${{ secrets.NEON_DB1_DIRECT_URL }}
+          NEON_DB2_DIRECT_URL: ${{ secrets.NEON_DB2_DIRECT_URL }}
+          NEON_DB3_DIRECT_URL: ${{ secrets.NEON_DB3_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @workspace/db run migrate:all-vercel-stores
+          pnpm --filter @workspace/db run migrate:verify-stores
+
+      - name: Retain encrypted backups as a workflow artifact
+        if: always() && steps.backup.outputs.ready == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-neon-backups-${{ github.run_id }}
+          path: ${{ runner.temp }}/database-backups/*.age
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary backup files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/database-backups"
