@@ -66,6 +66,12 @@ test("card value and tender helpers preserve their existing normalization", () =
     purchasePaymentMethod: "transfer",
     sellerName: "Nhân viên",
   });
+  assert.deepEqual(validatedCardPayment({
+    purchasePaymentMethod: "cash",
+  }), {
+    purchasePaymentMethod: "cash",
+    sellerName: null,
+  });
 });
 
 test("invalid card dates and payment methods remain rejected", () => {
