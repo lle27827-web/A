@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js 24 and pnpm
-        uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
 
@@ -87,7 +87,7 @@ jobs:
               3) connection="$DATABASE_URL_3" ;;
             esac
             test -n "$connection"
-            PGDATABASE="$connection" pg_dump --no-owner --no-acl --format=custom --file="$dump"
+            pg_dump --dbname="$connection" --no-owner --no-acl --format=custom --file="$dump"
             pg_restore --list "$dump" >/dev/null
             age --encrypt --recipient "$DB_BACKUP_AGE_RECIPIENT" --output "$encrypted" "$dump"
             test -s "$encrypted"
