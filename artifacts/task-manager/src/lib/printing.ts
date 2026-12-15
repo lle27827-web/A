@@ -34,9 +34,9 @@ export type PrintPageLayout = {
 export const CARD_CHECKBOX_COUNT = 10;
 
 export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = {
-  autoPrintServiceSessions: true,
-  autoPrintCardSales: true,
-  autoPrintCardTopUps: true,
+  autoPrintServiceSessions: false,
+  autoPrintCardSales: false,
+  autoPrintCardTopUps: false,
   paperSize: 'thermal-80',
   customWidthMm: 100,
   customHeightMm: 150,
@@ -126,12 +126,9 @@ function devicePreferencesFrom(stored: Record<string, unknown>): PrintPreference
     ? stored.paperSize as PrintPaperSize
     : DEFAULT_PRINT_PREFERENCES.paperSize;
   return {
-    autoPrintServiceSessions: stored.autoPrintServiceSessions === undefined
-      ? true : stored.autoPrintServiceSessions === true,
-    autoPrintCardSales: stored.autoPrintCardSales === undefined
-      ? true : stored.autoPrintCardSales === true,
-    autoPrintCardTopUps: stored.autoPrintCardTopUps === undefined
-      ? true : stored.autoPrintCardTopUps === true,
+    autoPrintServiceSessions: stored.autoPrintServiceSessions === true,
+    autoPrintCardSales: stored.autoPrintCardSales === true,
+    autoPrintCardTopUps: stored.autoPrintCardTopUps === true,
     paperSize,
     customWidthMm: normalizeCustomPaperDimension(stored.customWidthMm, DEFAULT_PRINT_PREFERENCES.customWidthMm),
     customHeightMm: normalizeCustomPaperDimension(stored.customHeightMm, DEFAULT_PRINT_PREFERENCES.customHeightMm),
@@ -170,9 +167,9 @@ export function readPrintPreferences(userId?: string | null, businessId?: string
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PRINT_PREFERENCES };
     const preferences = devicePreferencesFrom(parsed as Record<string, unknown>);
     if (isLegacy) {
-      preferences.autoPrintServiceSessions = true;
-      preferences.autoPrintCardSales = true;
-      preferences.autoPrintCardTopUps = true;
+      preferences.autoPrintServiceSessions = false;
+      preferences.autoPrintCardSales = false;
+      preferences.autoPrintCardTopUps = false;
       window.localStorage.setItem(currentKey, JSON.stringify(persistableDevicePreferences(preferences)));
     }
     return preferences;
