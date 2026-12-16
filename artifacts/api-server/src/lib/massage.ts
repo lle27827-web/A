@@ -114,8 +114,8 @@ export async function createCard(
     const candidates = await tx.select().from(treatmentCardsTable).where(and(
       eq(treatmentCardsTable.businessId, businessId),
       isNull(treatmentCardsTable.deletedAt),
-      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.customerName}, U&'[[:space:]\00A0\2000-\200B\202F\205F\3000\FEFF\2060]+', ' ', 'g')), NFC)) = ${identity[0]}`,
-      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.serviceType}, U&'[[:space:]\00A0\2000-\200B\202F\205F\3000\FEFF\2060]+', ' ', 'g')), NFC)) = ${identity[2]}`,
+      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.customerName}, ('[[:space:]' || chr(160) || chr(8192) || '-' || chr(8203) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(8288) || ']+'), ' ', 'g')), NFC)) = ${identity[0]}`,
+      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.serviceType}, ('[[:space:]' || chr(160) || chr(8192) || '-' || chr(8203) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(8288) || ']+'), ' ', 'g')), NFC)) = ${identity[2]}`,
     )).orderBy(asc(treatmentCardsTable.id)).for("update");
     const existing = candidates.find((card) => identityPhone(card.phone) === identity[1]);
     if (existing) {
@@ -558,8 +558,8 @@ export async function updateCard(
       eq(treatmentCardsTable.businessId, businessId),
       ne(treatmentCardsTable.id, id),
       isNull(treatmentCardsTable.deletedAt),
-      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.customerName}, U&'[[:space:]\00A0\2000-\200B\202F\205F\3000\FEFF\2060]+', ' ', 'g')), NFC)) = ${identity[0]}`,
-      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.serviceType}, U&'[[:space:]\00A0\2000-\200B\202F\205F\3000\FEFF\2060]+', ' ', 'g')), NFC)) = ${identity[2]}`,
+      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.customerName}, ('[[:space:]' || chr(160) || chr(8192) || '-' || chr(8203) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(8288) || ']+'), ' ', 'g')), NFC)) = ${identity[0]}`,
+      sql`lower(normalize(btrim(regexp_replace(${treatmentCardsTable.serviceType}, ('[[:space:]' || chr(160) || chr(8192) || '-' || chr(8203) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(8288) || ']+'), ' ', 'g')), NFC)) = ${identity[2]}`,
     )).orderBy(asc(treatmentCardsTable.id)).for("update");
     const target = matches.find((card) => identityPhone(card.phone) === identity[1]);
     if (target) {
