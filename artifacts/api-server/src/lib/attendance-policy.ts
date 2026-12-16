@@ -7,6 +7,6 @@ export function isActiveAttendanceMember<T extends { deletedAt: Date | null }>(
   return Boolean(member && member.deletedAt === null);
 }
 
-export function isEditableAttendanceDate(workDate: string): boolean {
-  return isWithinRetention(workDate) && isWorkDateWithinFutureLimit(workDate);
+export function isEditableAttendanceDate(workDate: string, now = new Date()): boolean {
+  return isWithinRetention(workDate, now) && isWorkDateWithinFutureLimit(workDate, now);
 }
