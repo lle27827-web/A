@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from "express";
+import { PartitionStorageError } from "@workspace/db";
 import { MassageError } from "../lib/massage";
 
 export function parseInput<T>(schema: {
@@ -15,8 +16,11 @@ function safeDatabaseDiagnostics(error: unknown): {
   databaseTable?: string;
   databaseColumn?: string;
   databaseConstraint?: string;
+  storageCode?: string;
+  storageStatus?: number;
 } {
   const details = getDatabaseErrorDetails(error);
+  const storageCode = error instanceof PartitionStorageError ? error.code : undefined;
   const identifier = (value: unknown) =>
     typeof value === "string" && /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(value)
       ? value
@@ -31,6 +35,8 @@ function safeDatabaseDiagnostics(error: unknown): {
     ...(identifier(details.table) ? { databaseTable: identifier(details.table) } : {}),
     ...(identifier(details.column) ? { databaseColumn: identifier(details.column) } : {}),
     ...(identifier(details.constraint) ? { databaseConstraint: identifier(details.constraint) } : {}),
+    ...(storageCode ? { storageCode } : {}),
+    ...(error instanceof PartitionStorageError ? { storageStatus: error.status } : {}),
   };
 }
 
@@ -53,6 +59,22 @@ function getDatabaseErrorDetails(error: unknown): Record<string, unknown> {
 }
 
 function knownDatabaseFailure(error: unknown): { status: number; message: string } | undefined {
+  if (error instanceof PartitionStorageError) {
+    const messages: Record<PartitionStorageError["code"], string> = {
+      partition_mode_disabled: "Chế độ lưu trữ phân vùng chưa được bật đúng cấu hình.",
+      partition_not_configured: "Chưa kết nối đủ ba kho dữ liệu hoặc kết nối DB3 chưa dùng địa chỉ trực tiếp.",
+      partition_schema_missing: "Cấu trúc kho dữ liệu chưa đồng bộ. Cần kiểm tra migration và schema trên DB1, DB2, DB3.",
+      partition_coordinator_unavailable: "Kho điều phối DB3 hiện không khả dụng. Dữ liệu chưa được xác nhận đã lưu.",
+      partition_operation_conflict: "Yêu cầu bán thẻ bị xung đột. Hãy tải lại danh sách thẻ trước khi thử lại.",
+      partition_operation_incomplete: "Giao dịch chưa được xác nhận hoàn tất. Hãy thử lại đúng thao tác cũ; hệ thống sẽ dùng mã chống ghi trùng để tránh tạo giao dịch hai lần.",
+      partition_entity_invalid: "Dữ liệu ghi vào kho lưu trữ không hợp lệ. Thao tác chưa được chấp nhận.",
+    };
+    return {
+      status: error.status >= 400 && error.status <= 599 ? error.status : 503,
+      message: messages[error.code],
+    };
+  }
+
   const code = getDatabaseErrorDetails(error).code;
 
   if (code === "42P01" || code === "42703") {
