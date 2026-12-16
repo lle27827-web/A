@@ -46,6 +46,21 @@ const DATABASE_ENV = [
   },
 ] as const;
 
+/** Make legacy pg-connection-string SSL aliases explicit without weakening TLS. */
+export function normalizePostgresSslMode(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    const sslMode = url.searchParams.get("sslmode")?.toLowerCase();
+    if (["prefer", "require", "verify-ca"].includes(sslMode ?? "")) {
+      url.searchParams.set("sslmode", "verify-full");
+      return url.toString();
+    }
+  } catch {
+    // Preserve the original value so the normal connection validation reports it.
+  }
+  return connectionString;
+}
+
 function firstConfiguredUrl(
   env: Record<string, string | undefined>,
   keys: readonly string[],
@@ -89,7 +104,7 @@ export function resolveDatabaseNodes(
 ): DatabaseNodeConfig[] {
   const configured = DATABASE_ENV.map((entry) => ({
     backend: entry.backend,
-    url: entry.backend === "database_url_1"
+    url: normalizePostgresSslMode(entry.backend === "database_url_1"
       ? firstConfiguredUrl(env, ["DATABASE_URL_1", "NEON_DB1_DIRECT_URL"])
       : entry.backend === "database_url"
         ? firstConfiguredUrl(env, [
@@ -104,8 +119,10 @@ export function resolveDatabaseNodes(
             "NEON_DB3_DIRECT_URL",
             "MIGRATE_DATABASE_URL_3_DIRECT",
             "DATABASE_URL_3_DIRECT",
-          ]),
-    adminUrl: env[entry.adminUrlKey]?.trim() || undefined,
+          ])),
+    adminUrl: env[entry.adminUrlKey]?.trim()
+      ? normalizePostgresSslMode(env[entry.adminUrlKey]!.trim())
+      : undefined,
     applicationName: entry.applicationName,
   }));
 
