@@ -92,10 +92,28 @@ export function errorText(error: unknown, fallback = 'Chưa thể lưu thay đ�
         : ''
     : '';
   if (serverMsg) {
+    const errorCode = typeof body?.errorCode === 'string' && body.errorCode.trim()
+      ? body.errorCode.trim()
+      : '';
     const requestId = typeof body?.requestId === 'string' && body.requestId.trim()
       ? body.requestId.trim()
       : '';
-    return requestId ? `${serverMsg} (Mã yêu cầu: ${requestId})` : serverMsg;
+    const operationStage = typeof body?.operationStage === 'string' && body.operationStage.trim()
+      ? body.operationStage.trim()
+      : '';
+    const stageLabels: Record<string, string> = {
+      create_treatment_card: 'tạo thẻ mới',
+      add_treatment_card_hours: 'cộng giờ thẻ',
+      update_treatment_card: 'cập nhật thẻ',
+      delete_treatment_card: 'xóa thẻ',
+      massage_api_request: 'xử lý yêu cầu',
+    };
+    const diagnostics = [
+      errorCode ? 'Mã lỗi: ' + errorCode : '',
+      operationStage && stageLabels[operationStage] ? 'Công đoạn: ' + stageLabels[operationStage] : '',
+      requestId ? 'Mã yêu cầu: ' + requestId : '',
+    ].filter(Boolean);
+    return diagnostics.length ? serverMsg + ' (' + diagnostics.join(' · ') + ')' : serverMsg;
   }
   if (status === 401 || status === 403) return 'Phiên đăng nhập hoặc quyền truy cập không hợp lệ. Hãy đăng nhập lại hoặc kiểm tra quyền sửa thẻ.';
   if (status === 404) return 'Không tìm thấy API hoặc thẻ cần thao tác. Hãy tải lại trang và thử lại.';
