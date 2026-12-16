@@ -58,7 +58,7 @@ function getDatabaseErrorDetails(error: unknown): Record<string, unknown> {
   return fallback;
 }
 
-function knownDatabaseFailure(error: unknown): { status: number; message: string } | undefined {
+function knownDatabaseFailure(error: unknown): { status: number; message: string; errorCode: string } | undefined {
   if (error instanceof PartitionStorageError) {
     const messages: Record<PartitionStorageError["code"], string> = {
       partition_mode_disabled: "Chế độ lưu trữ phân vùng chưa được bật đúng cấu hình.",
@@ -72,6 +72,7 @@ function knownDatabaseFailure(error: unknown): { status: number; message: string
     return {
       status: error.status >= 400 && error.status <= 599 ? error.status : 503,
       message: messages[error.code],
+      errorCode: error.code.toUpperCase(),
     };
   }
 
@@ -80,7 +81,8 @@ function knownDatabaseFailure(error: unknown): { status: number; message: string
   if (code === "42P01" || code === "42703") {
     return {
       status: 503,
-      message: "Cấu trúc database Vercel chưa được cập nhật. Cần chạy migration trên đúng các kho DATABASE_URL_1–DATABASE_URL_3.",
+      message: "Cấu trúc database Vercel chưa được cập nhật. Cần kiểm tra migration và schema trên các kho dữ liệu.",
+      errorCode: code === "42P01" ? "DATABASE_TABLE_MISSING" : "DATABASE_COLUMN_MISSING",
     };
   }
 
@@ -90,11 +92,35 @@ function knownDatabaseFailure(error: unknown): { status: number; message: string
   ) {
     return {
       status: 503,
-      message: "Không thể kết nối database Vercel. Kiểm tra các biến DATABASE_URL_1–DATABASE_URL_3 trong môi trường Production.",
+      message: "Không thể kết nối database. Cần kiểm tra trạng thái kết nối và cấu hình kho dữ liệu.",
+      errorCode: "DATABASE_CONNECTION_FAILED",
     };
   }
 
+  if (typeof code === "string") {
+    const sqlStateMessages: Record<string, { status: number; message: string; errorCode: string }> = {
+      "23505": { status: 409, message: "Dữ liệu bị trùng với bản ghi đã tồn tại. Hãy tải lại danh sách và kiểm tra thẻ.", errorCode: "DATABASE_DUPLICATE_RECORD" },
+      "23503": { status: 409, message: "Dữ liệu liên quan không còn tồn tại hoặc không hợp lệ.", errorCode: "DATABASE_REFERENCE_CONFLICT" },
+      "23502": { status: 400, message: "Thiếu trường dữ liệu bắt buộc khi lưu.", errorCode: "DATABASE_REQUIRED_FIELD_MISSING" },
+      "22P02": { status: 400, message: "Kiểu dữ liệu gửi đến database không hợp lệ.", errorCode: "DATABASE_INVALID_VALUE" },
+      "40001": { status: 409, message: "Giao dịch bị xung đột đồng thời. Hãy tải lại dữ liệu trước khi thử lại.", errorCode: "DATABASE_TRANSACTION_CONFLICT" },
+      "40P01": { status: 409, message: "Giao dịch bị khóa chéo. Hãy thử lại sau khi tải lại danh sách.", errorCode: "DATABASE_DEADLOCK" },
+      "53300": { status: 503, message: "Database đang quá tải số kết nối. Vui lòng thử lại sau.", errorCode: "DATABASE_CONNECTION_LIMIT" },
+      "57P01": { status: 503, message: "Database đang khởi động lại hoặc tạm ngừng hoạt động.", errorCode: "DATABASE_RESTARTING" },
+    };
+    if (sqlStateMessages[code]) return sqlStateMessages[code];
+  }
+
   return undefined;
+}
+
+function massageOperationStage(req: Request): string {
+  const route = req.route?.path;
+  if (req.method === "POST" && route === "/treatment-cards") return "create_treatment_card";
+  if (req.method === "POST" && typeof route === "string" && route.endsWith("/hours")) return "add_treatment_card_hours";
+  if (req.method === "PATCH" && typeof route === "string") return "update_treatment_card";
+  if (req.method === "DELETE" && typeof route === "string") return "delete_treatment_card";
+  return "massage_api_request";
 }
 
 export function massageHandler(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
@@ -105,26 +131,51 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         // Expected validation and duplicate-card conflicts stay out of the error log.
         // Unexpected 5xx domain failures must be visible in Vercel logs without
         // recording customer names, phone numbers, payment details, or SQL values.
+        const operationStage = massageOperationStage(req);
+        const errorCode = error.status === 409 ? "MASSAGE_OPERATION_CONFLICT"
+          : error.status >= 500 ? "MASSAGE_OPERATION_FAILED"
+          : "MASSAGE_VALIDATION_ERROR";
         if (error.status >= 500) {
           req.log.error({
             status: error.status,
+            errorCode,
+            operationStage,
             errorType: error.name,
             method: req.method,
             route: req.route?.path,
           }, "Massage request failed");
         }
-        res.status(error.status).json({ error: error.message, ...error.details });
+        const requestIdValue = (req as Request & { id?: unknown }).id;
+        const requestId = typeof requestIdValue === "string" || typeof requestIdValue === "number"
+          ? String(requestIdValue)
+          : undefined;
+        res.status(error.status).json({
+          error: error.message,
+          errorCode,
+          operationStage,
+          ...(requestId ? { requestId } : {}),
+          ...error.details,
+        });
       } else {
         // ORM exception messages may contain customer data in SQL parameters.
         const failure = knownDatabaseFailure(error);
-        req.log.error(safeDatabaseDiagnostics(error), "Massage request failed");
+        const operationStage = massageOperationStage(req);
+        const errorCode = failure?.errorCode ?? "MASSAGE_INTERNAL_ERROR";
+        req.log.error({
+          ...safeDatabaseDiagnostics(error),
+          errorCode,
+          operationStage,
+          method: req.method,
+          route: req.route?.path,
+        }, "Massage request failed");
         const requestIdValue = (req as Request & { id?: unknown }).id;
         const requestId = typeof requestIdValue === "string" || typeof requestIdValue === "number"
           ? String(requestIdValue)
           : undefined;
         res.status(failure?.status ?? 500).json({
           error: failure?.message ?? "Không lưu được dữ liệu do lỗi hệ thống chưa xác định. Vui lòng gửi mã yêu cầu cho bộ phận hỗ trợ để kiểm tra.",
-          ...(!failure ? { errorCode: "MASSAGE_INTERNAL_ERROR" } : {}),
+          errorCode,
+          operationStage,
           ...(requestId ? { requestId } : {}),
         });
       }
