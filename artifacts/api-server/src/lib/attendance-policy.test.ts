@@ -6,7 +6,13 @@ test("attendance rejects deleted employees and records outside the five-year win
   assert.equal(isActiveAttendanceMember({ deletedAt: null }), true);
   assert.equal(isActiveAttendanceMember({ deletedAt: new Date() }), false);
   assert.equal(isActiveAttendanceMember(null), false);
-  assert.equal(isEditableAttendanceDate(new Date().toISOString().slice(0, 10)), true);
-  assert.equal(isEditableAttendanceDate("2000-01-01"), false);
-  assert.equal(isEditableAttendanceDate(new Date(Date.now() + 86400000).toISOString().slice(0, 10)), false);
+});
+
+test("attendance date policy uses the Vietnam calendar day at UTC boundary", () => {
+  // 18:08 UTC on Dec 15 is already Dec 16 in Vietnam.
+  const now = new Date("2026-12-15T18:08:00.000Z");
+  assert.equal(isEditableAttendanceDate("2026-12-16", now), true);
+  assert.equal(isEditableAttendanceDate("2026-12-17", now), false);
+  assert.equal(isEditableAttendanceDate("2021-12-15", now), false);
+  assert.equal(isEditableAttendanceDate("not-a-date", now), false);
 });
