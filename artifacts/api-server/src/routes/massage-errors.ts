@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from "express";
+import { randomUUID } from "node:crypto";
 import { PartitionStorageError } from "@workspace/db";
 import { MassageError } from "../lib/massage";
 
@@ -123,6 +124,28 @@ function massageOperationStage(req: Request): string {
   return "massage_api_request";
 }
 
+function massageRequestId(req: Request): string {
+  const value = (req as Request & { id?: unknown }).id;
+  // Numeric request counters such as "3" are not globally unique enough to
+  // correlate a production failure. Keep real IDs, otherwise create a UUID.
+  return typeof value === "string" && value.trim().length >= 8
+    ? value.trim()
+    : randomUUID();
+}
+
+function massageErrorMessage(message: string, errorCode: string, operationStage: string, requestId: string): string {
+  const stageLabels: Record<string, string> = {
+    create_treatment_card: "tạo thẻ mới",
+    add_treatment_card_hours: "cộng giờ thẻ",
+    update_treatment_card: "cập nhật thẻ",
+    delete_treatment_card: "xóa thẻ",
+    massage_api_request: "xử lý yêu cầu",
+  };
+  return message + " [Mã lỗi: " + errorCode +
+    " | Công đoạn: " + (stageLabels[operationStage] ?? operationStage) +
+    " | Mã yêu cầu: " + requestId + "]";
+}
+
 export function massageHandler(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
   return async (req, res): Promise<void> => {
     try { await handler(req, res); }
@@ -145,15 +168,14 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
             route: req.route?.path,
           }, "Massage request failed");
         }
-        const requestIdValue = (req as Request & { id?: unknown }).id;
-        const requestId = typeof requestIdValue === "string" || typeof requestIdValue === "number"
-          ? String(requestIdValue)
-          : undefined;
+        const requestId = massageRequestId(req);
         res.status(error.status).json({
-          error: error.message,
+          // Put diagnostics in the human-readable error as well as structured
+          // fields so older cached frontend bundles still show the real code.
+          error: massageErrorMessage(error.message, errorCode, operationStage, requestId),
           errorCode,
           operationStage,
-          ...(requestId ? { requestId } : {}),
+          requestId,
           ...error.details,
         });
       } else {
@@ -168,15 +190,16 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
           method: req.method,
           route: req.route?.path,
         }, "Massage request failed");
-        const requestIdValue = (req as Request & { id?: unknown }).id;
-        const requestId = typeof requestIdValue === "string" || typeof requestIdValue === "number"
-          ? String(requestIdValue)
-          : undefined;
+        const requestId = massageRequestId(req);
+        const baseMessage = failure?.message ??
+          "Không lưu được dữ liệu do lỗi hệ thống chưa xác định. Nhật ký máy chủ đã ghi nhận mã nguyên nhân để tra cứu.";
         res.status(failure?.status ?? 500).json({
-          error: failure?.message ?? "Không lưu được dữ liệu do lỗi hệ thống chưa xác định. Vui lòng gửi mã yêu cầu cho bộ phận hỗ trợ để kiểm tra.",
+          // Diagnostics in "error" are intentional for compatibility with
+          // clients that only render body.error and have not refreshed yet.
+          error: massageErrorMessage(baseMessage, errorCode, operationStage, requestId),
           errorCode,
           operationStage,
-          ...(requestId ? { requestId } : {}),
+          requestId,
         });
       }
     }
