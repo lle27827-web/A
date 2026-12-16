@@ -703,6 +703,7 @@ export async function rotateBusinessJoinCode(input: {
 export async function rotateBusinessJoinCodeWithClient(
   client: BusinessRegistryClient,
   input: { businessId: string; ownerUserId: string },
+  hashSecret = joinCodeSecret(),
 ): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/i.test(input.businessId)) return null;
   const joinCode = makeJoinCode();
@@ -710,7 +711,7 @@ export async function rotateBusinessJoinCodeWithClient(
     `UPDATE public.businesses SET join_code_hash = $3, join_code_hash_version = 'hmac-sha256'
      WHERE id = $1::uuid AND owner_user_id = $2 AND active = true
      RETURNING id`,
-    [input.businessId, input.ownerUserId, hashJoinCodeForStorage(joinCode)],
+    [input.businessId, input.ownerUserId, hashJoinCodeForStorage(joinCode, hashSecret)],
   );
   return updated.rowCount ? joinCode : null;
 }
