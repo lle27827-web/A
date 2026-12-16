@@ -158,8 +158,10 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         const errorCode = error.status === 409 ? "MASSAGE_OPERATION_CONFLICT"
           : error.status >= 500 ? "MASSAGE_OPERATION_FAILED"
           : "MASSAGE_VALIDATION_ERROR";
+        const requestId = massageRequestId(req);
         if (error.status >= 500) {
           req.log.error({
+            requestId,
             status: error.status,
             errorCode,
             operationStage,
@@ -168,7 +170,6 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
             route: req.route?.path,
           }, "Massage request failed");
         }
-        const requestId = massageRequestId(req);
         res.status(error.status).json({
           // Put diagnostics in the human-readable error as well as structured
           // fields so older cached frontend bundles still show the real code.
@@ -183,14 +184,15 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         const failure = knownDatabaseFailure(error);
         const operationStage = massageOperationStage(req);
         const errorCode = failure?.errorCode ?? "MASSAGE_INTERNAL_ERROR";
+        const requestId = massageRequestId(req);
         req.log.error({
+          requestId,
           ...safeDatabaseDiagnostics(error),
           errorCode,
           operationStage,
           method: req.method,
           route: req.route?.path,
         }, "Massage request failed");
-        const requestId = massageRequestId(req);
         const baseMessage = failure?.message ??
           "Không lưu được dữ liệu do lỗi hệ thống chưa xác định. Nhật ký máy chủ đã ghi nhận mã nguyên nhân để tra cứu.";
         res.status(failure?.status ?? 500).json({
