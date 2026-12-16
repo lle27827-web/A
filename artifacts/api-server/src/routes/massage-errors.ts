@@ -118,8 +118,14 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         // ORM exception messages may contain customer data in SQL parameters.
         const failure = knownDatabaseFailure(error);
         req.log.error(safeDatabaseDiagnostics(error), "Massage request failed");
+        const requestIdValue = (req as Request & { id?: unknown }).id;
+        const requestId = typeof requestIdValue === "string" || typeof requestIdValue === "number"
+          ? String(requestIdValue)
+          : undefined;
         res.status(failure?.status ?? 500).json({
-          error: failure?.message ?? "Không thể xử lý dữ liệu. Vui lòng thử lại.",
+          error: failure?.message ?? "Không lưu được dữ liệu do lỗi hệ thống chưa xác định. Vui lòng gửi mã yêu cầu cho bộ phận hỗ trợ để kiểm tra.",
+          ...(!failure ? { errorCode: "MASSAGE_INTERNAL_ERROR" } : {}),
+          ...(requestId ? { requestId } : {}),
         });
       }
     }
