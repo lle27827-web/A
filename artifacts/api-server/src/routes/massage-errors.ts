@@ -11,6 +11,38 @@ export function parseInput<T>(schema: {
   return parsed.data;
 }
 
+function safeErrorTrace(error: unknown): {
+  errorCauseTypes: string[];
+  errorStackFrames: string[];
+} {
+  const errorCauseTypes: string[] = [];
+  const errorStackFrames: string[] = [];
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (!current || typeof current !== "object") break;
+    const item = current as { name?: unknown; stack?: unknown; cause?: unknown };
+    const name = typeof item.name === "string" ? item.name.slice(0, 100) : "unknown";
+    errorCauseTypes.push(name);
+
+    // Keep stack locations only. Never log the first line (error message), SQL,
+    // parameters, customer values, or arbitrary exception properties.
+    if (typeof item.stack === "string") {
+      const frames = item.stack.split("\n").slice(1, 9)
+        .map((line) => line.trim())
+        .filter((line) => /^(at |at\\s|\\w+@|\\w+\\s+\\()/.test(line))
+        .map((line) => line.slice(0, 300));
+      errorStackFrames.push(...frames);
+    }
+    current = item.cause;
+  }
+
+  return {
+    errorCauseTypes,
+    errorStackFrames: errorStackFrames.slice(0, 16),
+  };
+}
+
 function safeDatabaseDiagnostics(error: unknown): {
   errorType: string;
   databaseCode?: string;
@@ -188,6 +220,7 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         req.log.error({
           requestId,
           ...safeDatabaseDiagnostics(error),
+          ...safeErrorTrace(error),
           errorCode,
           operationStage,
           method: req.method,
