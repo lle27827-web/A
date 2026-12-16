@@ -82,6 +82,21 @@ test("guests cannot query cards, facility revenue, or unscoped service sessions"
   );
 });
 
+test("treatment card reads and mutations require the distinct delegated permissions", async () => {
+  const none = noPermissions();
+  const readOnly = { ...none, viewCards: true };
+  const fullCardAccess = { ...readOnly, editCards: true };
+
+  assert.equal(await managerRequestAllowed(request("GET", "/treatment-cards"), none), false);
+  assert.equal(await managerRequestAllowed(request("GET", "/treatment-cards"), readOnly), true);
+  assert.equal(await managerRequestAllowed(request("POST", "/treatment-cards"), readOnly), false);
+  assert.equal(await managerRequestAllowed(request("PATCH", "/treatment-cards/12"), readOnly), false);
+  assert.equal(await managerRequestAllowed(request("DELETE", "/treatment-cards/12"), readOnly), false);
+  assert.equal(await managerRequestAllowed(request("POST", "/treatment-cards"), fullCardAccess), true);
+  assert.equal(await managerRequestAllowed(request("PATCH", "/treatment-cards/12"), fullCardAccess), true);
+  assert.equal(await managerRequestAllowed(request("DELETE", "/treatment-cards/12"), fullCardAccess), true);
+});
+
 test("payment transaction details require the revenue grant", async () => {
   const none = noPermissions();
   assert.equal(await managerRequestAllowed(request("GET", "/payment-details"), none), false);
