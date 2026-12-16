@@ -96,3 +96,37 @@ test("join code storage uses a keyed, domain-separated HMAC", async () => {
   assert.notEqual(first, hashJoinCodeForStorage("1234567891", secret));
   assert.notEqual(first, hashJoinCodeForStorage("1234567890", `${secret}x`));
 });
+
+test("platform administrator can enumerate every active business with platform scope", async () => {
+  const { client, calls } = mockRegistryClient([
+    { id: "business-a", name: "Cơ sở A", owner_user_id: "owner-a" },
+    { id: "business-b", name: "Cơ sở B", owner_user_id: "platform-admin" },
+  ]);
+
+  const { listBusinessesForIdentityWithClient } = await import("./business-tenancy");
+  const businesses = await listBusinessesForIdentityWithClient(client, "platform-admin", true);
+
+  assert.deepEqual(businesses, [
+    { id: "business-a", name: "Cơ sở A", role: "platform_admin" },
+    { id: "business-b", name: "Cơ sở B", role: "owner" },
+  ]);
+  assert.match(calls[0]!.text, /WHERE active = true/);
+  assert.doesNotMatch(calls[0]!.text, /business_memberships/);
+  assert.deepEqual(calls[0]!.values, []);
+});
+
+test("ordinary identity only receives businesses with its active membership", async () => {
+  const { client, calls } = mockRegistryClient([
+    { id: "business-a", name: "Cơ sở A", role: "employee" },
+  ]);
+
+  const { listBusinessesForIdentityWithClient } = await import("./business-tenancy");
+  const businesses = await listBusinessesForIdentityWithClient(client, "employee-1", false);
+
+  assert.deepEqual(businesses, [
+    { id: "business-a", name: "Cơ sở A", role: "employee" },
+  ]);
+  assert.match(calls[0]!.text, /b\.active = true AND m\.active = true/);
+  assert.match(calls[0]!.text, /m\.user_id = \$1/);
+  assert.deepEqual(calls[0]!.values, ["employee-1"]);
+});
