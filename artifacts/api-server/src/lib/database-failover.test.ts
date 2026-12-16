@@ -9,6 +9,7 @@ import {
   isSameDatabaseFailureDomain,
 } from "../../../../lib/db/src/failover-utils";
 import {
+  normalizePostgresSslMode,
   areAdjacentBackends,
   failoverStateConstraintSupports,
   getNextBackend,
@@ -44,6 +45,24 @@ function sequenceSnapshot(
     ...overrides,
   };
 }
+
+test("legacy PostgreSQL SSL aliases are normalized to explicit verify-full", () => {
+  for (const mode of ["prefer", "require", "verify-ca"]) {
+    const normalized = new URL(normalizePostgresSslMode(
+      `postgres://user:pass@db.example/app?sslmode=${mode}&application_name=so-cong`,
+    ));
+    assert.equal(normalized.searchParams.get("sslmode"), "verify-full");
+    assert.equal(normalized.searchParams.get("application_name"), "so-cong");
+  }
+  assert.equal(
+    normalizePostgresSslMode("postgres://user:pass@db.example/app?sslmode=verify-full"),
+    "postgres://user:pass@db.example/app?sslmode=verify-full",
+  );
+  assert.equal(
+    normalizePostgresSslMode("postgres://user:pass@db.example/app"),
+    "postgres://user:pass@db.example/app",
+  );
+});
 
 test("database full SQLSTATE is recognized", () => {
   assert.equal(isDatabaseCapacityError({ code: "53100" }), true);
