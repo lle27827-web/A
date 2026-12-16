@@ -83,15 +83,29 @@ export function weekday(date: string) { return WEEKDAYS[new Date(`${date}T00:00:
 export function errorText(error: unknown, fallback = 'Chưa thể lưu thay đổi. Vui lòng thử lại.') {
   const status = statusCode(error);
   const data = error && typeof error === 'object' ? (error as { data?: unknown }).data : null;
-  const serverMsg = data && typeof data === 'object'
-    ? typeof (data as { error?: unknown }).error === 'string'
-      ? (data as { error: string }).error
-      : typeof (data as { message?: unknown }).message === 'string'
-        ? (data as { message: string }).message
+  const body = data && typeof data === 'object' ? data as Record<string, unknown> : null;
+  const serverMsg = body
+    ? typeof body.error === 'string' && body.error.trim()
+      ? body.error
+      : typeof body.message === 'string' && body.message.trim()
+        ? body.message
         : ''
     : '';
-  if (status === 401 || status === 403) return serverMsg || 'Yêu cầu không được phép thực hiện.';
-  return serverMsg || fallback;
+  if (serverMsg) {
+    const requestId = typeof body?.requestId === 'string' && body.requestId.trim()
+      ? body.requestId.trim()
+      : '';
+    return requestId ? `${serverMsg} (Mã yêu cầu: ${requestId})` : serverMsg;
+  }
+  if (status === 401 || status === 403) return 'Phiên đăng nhập hoặc quyền truy cập không hợp lệ. Hãy đăng nhập lại hoặc kiểm tra quyền sửa thẻ.';
+  if (status === 404) return 'Không tìm thấy API hoặc thẻ cần thao tác. Hãy tải lại trang và thử lại.';
+  if (status === 408 || status === 504) return 'Yêu cầu lưu thẻ đã hết thời gian chờ. Hãy tải lại danh sách thẻ để kiểm tra trước khi thử lại.';
+  if (status === 429) return 'Bạn thao tác quá nhanh. Vui lòng đợi một chút rồi thử lại.';
+  if (status >= 500) return `Máy chủ gặp lỗi khi lưu dữ liệu (HTTP ${status}). Hãy tải lại danh sách thẻ trước khi thử lại.`;
+  if (error instanceof Error && /network|fetch|failed to fetch|load failed/i.test(error.message)) {
+    return 'Không kết nối được máy chủ. Kiểm tra mạng rồi tải lại danh sách thẻ trước khi thử lại.';
+  }
+  return fallback;
 }
 
 export function useRefreshMassage() {
