@@ -49,6 +49,10 @@ function safeDatabaseDiagnostics(error: unknown): {
   databaseTable?: string;
   databaseColumn?: string;
   databaseConstraint?: string;
+  databasePosition?: number;
+  databaseRoutine?: string;
+  databaseFile?: string;
+  databaseLine?: number;
   storageCode?: string;
   storageStatus?: number;
 } {
@@ -68,6 +72,13 @@ function safeDatabaseDiagnostics(error: unknown): {
     ...(identifier(details.table) ? { databaseTable: identifier(details.table) } : {}),
     ...(identifier(details.column) ? { databaseColumn: identifier(details.column) } : {}),
     ...(identifier(details.constraint) ? { databaseConstraint: identifier(details.constraint) } : {}),
+    ...(typeof details.position === "string" && /^\\d{1,8}$/.test(details.position)
+      ? { databasePosition: Number(details.position) } : {}),
+    ...(identifier(details.routine) ? { databaseRoutine: identifier(details.routine) } : {}),
+    ...(typeof details.file === "string" && /^[a-zA-Z0-9_./-]{1,160}$/.test(details.file)
+      ? { databaseFile: details.file } : {}),
+    ...(typeof details.line === "string" && /^\\d{1,8}$/.test(details.line)
+      ? { databaseLine: Number(details.line) } : {}),
     ...(storageCode ? { storageCode } : {}),
     ...(error instanceof PartitionStorageError ? { storageStatus: error.status } : {}),
   };
@@ -132,6 +143,7 @@ function knownDatabaseFailure(error: unknown): { status: number; message: string
 
   if (typeof code === "string") {
     const sqlStateMessages: Record<string, { status: number; message: string; errorCode: string }> = {
+      "42601": { status: 500, message: "Câu lệnh SQL dùng để lưu thẻ có lỗi cú pháp. Nhật ký máy chủ đang ghi vị trí lỗi để xác định câu truy vấn cần sửa.", errorCode: "DATABASE_SQL_SYNTAX_ERROR" },
       "23505": { status: 409, message: "Dữ liệu bị trùng với bản ghi đã tồn tại. Hãy tải lại danh sách và kiểm tra thẻ.", errorCode: "DATABASE_DUPLICATE_RECORD" },
       "23503": { status: 409, message: "Dữ liệu liên quan không còn tồn tại hoặc không hợp lệ.", errorCode: "DATABASE_REFERENCE_CONFLICT" },
       "23502": { status: 400, message: "Thiếu trường dữ liệu bắt buộc khi lưu.", errorCode: "DATABASE_REQUIRED_FIELD_MISSING" },
