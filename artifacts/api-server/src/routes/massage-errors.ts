@@ -101,8 +101,20 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
   return async (req, res): Promise<void> => {
     try { await handler(req, res); }
     catch (error) {
-      if (error instanceof MassageError) res.status(error.status).json({ error: error.message, ...error.details });
-      else {
+      if (error instanceof MassageError) {
+        // Expected validation and duplicate-card conflicts stay out of the error log.
+        // Unexpected 5xx domain failures must be visible in Vercel logs without
+        // recording customer names, phone numbers, payment details, or SQL values.
+        if (error.status >= 500) {
+          req.log.error({
+            status: error.status,
+            errorType: error.name,
+            method: req.method,
+            route: req.route?.path,
+          }, "Massage request failed");
+        }
+        res.status(error.status).json({ error: error.message, ...error.details });
+      } else {
         // ORM exception messages may contain customer data in SQL parameters.
         const failure = knownDatabaseFailure(error);
         req.log.error(safeDatabaseDiagnostics(error), "Massage request failed");
