@@ -30,7 +30,7 @@ function safeErrorTrace(error: unknown): {
     if (typeof item.stack === "string") {
       const frames = item.stack.split("\n").slice(1, 9)
         .map((line) => line.trim())
-        .filter((line) => /^(at |at\\s|\\w+@|\\w+\\s+\\()/.test(line))
+        .filter((line) => line.startsWith('at ') || /^[A-Za-z_$][\\w$]*@/.test(line))
         .map((line) => line.slice(0, 300));
       errorStackFrames.push(...frames);
     }
