@@ -92,6 +92,9 @@ export function errorText(error: unknown, fallback = 'Chưa thể lưu thay đ�
         : ''
     : '';
   if (serverMsg) {
+    // The API also embeds diagnostics in body.error for older cached clients.
+    // Avoid repeating those details when this newer client receives them.
+    if (serverMsg.includes('[Mã lỗi:')) return serverMsg;
     const errorCode = typeof body?.errorCode === 'string' && body.errorCode.trim()
       ? body.errorCode.trim()
       : '';
