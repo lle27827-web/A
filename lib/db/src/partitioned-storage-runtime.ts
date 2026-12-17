@@ -300,6 +300,29 @@ export function partitionEntityKey(entityType: string, id: string | number, busi
   return `${entityType}:${encodeURIComponent(normalizedId)}`;
 }
 
+/** Reconstruct the canonical entity key from a mutation's actual payload. */
+export function partitionMutationEntityKey(mutation: MutationDraft): string {
+  const keyColumn = TABLE_KEY_COLUMN[mutation.entityType];
+  if (!keyColumn) {
+    throw new PartitionStorageError("Unsupported partition entity type.", "partition_entity_invalid", 400);
+  }
+  const prefix = `${mutation.entityType}:`;
+  const encodedId = mutation.entityKey.startsWith(prefix)
+    ? mutation.entityKey.slice(prefix.length)
+    : "";
+  let decodedId = "";
+  try {
+    decodedId = decodeURIComponent(encodedId);
+  } catch {
+    throw new PartitionStorageError("Partition entity key is invalid.", "partition_entity_invalid", 400);
+  }
+  const payloadId = mutation.payload?.[keyColumn] as string | number | undefined;
+  const businessId = typeof mutation.payload?.businessId === "string"
+    ? mutation.payload.businessId
+    : undefined;
+  return partitionEntityKey(mutation.entityType, payloadId ?? decodedId, businessId);
+}
+
 export async function withPartitionWriteMutex<T>(
   lockName: string,
   callback: () => Promise<T>,
@@ -1219,19 +1242,7 @@ export async function appendReservedPartitionOperation(
     if (!BASE_TABLES.has(mutation.entityType)) {
       throw new PartitionStorageError("Unsupported partition entity type.", "partition_entity_invalid", 400);
     }
-    const encodedId = mutation.entityKey.startsWith(`${mutation.entityType}:`)
-      ? mutation.entityKey.slice(mutation.entityType.length + 1)
-      : "";
-    let decodedId = "";
-    try {
-      decodedId = decodeURIComponent(encodedId);
-    } catch {
-      throw new PartitionStorageError("Partition entity key is invalid.", "partition_entity_invalid", 400);
-    }
-    const expectedKey = partitionEntityKey(
-      mutation.entityType,
-      mutation.payload?.[TABLE_KEY_COLUMN[mutation.entityType]!] as string | number ?? decodedId,
-    );
+    const expectedKey = partitionMutationEntityKey(mutation);
     if (expectedKey !== mutation.entityKey) {
       throw new PartitionStorageError("Partition entity key does not match its payload.", "partition_entity_invalid", 400);
     }

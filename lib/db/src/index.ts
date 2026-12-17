@@ -36,6 +36,7 @@ export {
   getPartitionedStorageStatus,
   isPartitionedStorageEnabled,
   partitionEntityKey,
+  partitionMutationEntityKey,
   readPartitionedGrantByEmail,
   readPartitionedGrantsByGrantor,
   readPartitionedRowById,
