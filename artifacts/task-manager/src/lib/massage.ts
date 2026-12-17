@@ -122,7 +122,7 @@ export function errorText(error: unknown, fallback = 'Chưa thể lưu thay đ�
   if (status === 404) return 'Không tìm thấy API hoặc thẻ cần thao tác. Hãy tải lại trang và thử lại.';
   if (status === 408 || status === 504) return 'Yêu cầu lưu thẻ đã hết thời gian chờ. Hãy tải lại danh sách thẻ để kiểm tra trước khi thử lại.';
   if (status === 429) return 'Bạn thao tác quá nhanh. Vui lòng đợi một chút rồi thử lại.';
-  if (status >= 500) return `Máy chủ gặp lỗi khi lưu dữ liệu (HTTP ${status}). Hãy tải lại danh sách thẻ trước khi thử lại.`;
+  if (status !== null && status >= 500) return `Máy chủ gặp lỗi khi lưu dữ liệu (HTTP ${status}). Hãy tải lại danh sách thẻ trước khi thử lại.`;
   if (error instanceof Error && /network|fetch|failed to fetch|load failed/i.test(error.message)) {
     return 'Không kết nối được máy chủ. Kiểm tra mạng rồi tải lại danh sách thẻ trước khi thử lại.';
   }
