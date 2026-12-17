@@ -97,6 +97,14 @@ test("treatment card reads and mutations require the distinct delegated permissi
   assert.equal(await managerRequestAllowed(request("DELETE", "/treatment-cards/12"), fullCardAccess), true);
 });
 
+test("active business members can read membership and print profiles without management grants", async () => {
+  const noGrant = noPermissions();
+  assert.equal(await managerRequestAllowed(request("GET", "/businesses/current/members"), noGrant), true);
+  assert.equal(await managerRequestAllowed(request("GET", "/businesses/current/print-profile"), noGrant), true);
+  assert.equal(await managerRequestAllowed(request("POST", "/businesses/current/members"), noGrant), false);
+  assert.equal(await managerRequestAllowed(request("PATCH", "/businesses/current/print-profile"), noGrant), false);
+});
+
 test("payment transaction details require the revenue grant", async () => {
   const none = noPermissions();
   assert.equal(await managerRequestAllowed(request("GET", "/payment-details"), none), false);
