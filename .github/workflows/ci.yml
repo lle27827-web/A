@@ -56,5 +56,5 @@ jobs:
           DATABASE_FAILOVER_COORDINATOR_BACKEND: database_url
         run: pnpm test:ci
 
-      - name: Run TypeScript checks
-        run: pnpm typecheck
+      - name: Run type checks and production builds
+        run: pnpm build
