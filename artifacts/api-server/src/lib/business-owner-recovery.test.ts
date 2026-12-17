@@ -194,7 +194,7 @@ test("the matching owner claims the pending legacy business once and can rotate 
   const newJoinCode = await rotateBusinessJoinCodeWithClient(client, {
     businessId: DEFAULT_BUSINESS_ID,
     ownerUserId: ADMIN_USER_ID,
-  });
+  }, "test-join-code-secret-with-at-least-32-chars");
   assert.match(newJoinCode ?? "", /^\d{10}$/);
   assert.notEqual(client.business.join_code_hash, "old-code-hash");
 });

@@ -66,8 +66,8 @@ function joinCodeHashesEqual(left: string, right: string): boolean {
   return timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
 }
 
-function joinCodeCandidates(code: string): string[] {
-  const hmac = hashJoinCodeForStorage(code);
+function joinCodeCandidates(code: string, secret = joinCodeSecret()): string[] {
+  const hmac = hashJoinCodeForStorage(code, secret);
   const legacy = legacyJoinCodeHash(code);
   return [hmac, legacy];
 }
@@ -645,7 +645,7 @@ export async function joinBusinessByCodeWithClient(
       return { kind: "rate-limited", retryAfterSeconds };
     }
 
-    const candidates = joinCodeCandidates(code);
+    const candidates = joinCodeCandidates(code, hashSecret);
     const found = await client.query(
       `SELECT id::text, name, join_code_hash FROM public.businesses
        WHERE active = true AND join_code_hash = ANY($1::text[])
@@ -703,6 +703,7 @@ export async function rotateBusinessJoinCode(input: {
 export async function rotateBusinessJoinCodeWithClient(
   client: BusinessRegistryClient,
   input: { businessId: string; ownerUserId: string },
+  hashSecret = joinCodeSecret(),
 ): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/i.test(input.businessId)) return null;
   const joinCode = makeJoinCode();
@@ -710,7 +711,7 @@ export async function rotateBusinessJoinCodeWithClient(
     `UPDATE public.businesses SET join_code_hash = $3, join_code_hash_version = 'hmac-sha256'
      WHERE id = $1::uuid AND owner_user_id = $2 AND active = true
      RETURNING id`,
-    [input.businessId, input.ownerUserId, hashJoinCodeForStorage(joinCode)],
+    [input.businessId, input.ownerUserId, hashJoinCodeForStorage(joinCode, hashSecret)],
   );
   return updated.rowCount ? joinCode : null;
 }

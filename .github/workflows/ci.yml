@@ -17,6 +17,20 @@ jobs:
   test-and-typecheck:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -36,12 +50,11 @@ jobs:
 
       - name: Run automated tests
         env:
-          # Unit tests import the DB runtime but must never connect to a real database.
-          # Use a syntactically valid local-only URL so module initialization is deterministic.
+          # All database integration tests run against this disposable CI-only PostgreSQL service.
           DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
           DATABASE_URL_2: postgres://ci:ci@127.0.0.1:5432/ci
           DATABASE_FAILOVER_COORDINATOR_BACKEND: database_url
         run: pnpm test:ci
 
-      - name: Run TypeScript checks
-        run: pnpm typecheck
+      - name: Run type checks and production builds
+        run: pnpm build

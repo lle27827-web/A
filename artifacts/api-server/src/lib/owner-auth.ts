@@ -470,6 +470,8 @@ export async function managerRequestAllowed(
     if (path === "/appointments") return p.viewAppointments;
     if (path === "/appointments/staff-activity") return p.viewAppointments;
     if (path === "/access-grants") return hasGrantManagementAccess(p);
+    // These read routes validate the selected tenant and active membership in their handlers.
+    if (path === "/businesses/current/members" || path === "/businesses/current/print-profile") return true;
     if (path === "/members" || path === "/history-months" || path === "/attendance" || path === "/attendance/summary") return true; // rows filtered at source
     if (path === "/massage-summary" || path === "/payment-details") return p.viewRevenue;
     if (path === "/service-types") return p.allEmployees || p.employeeIds.length > 0 || p.viewCards || p.editServices;

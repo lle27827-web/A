@@ -40,9 +40,14 @@ class FakeRegistryClient {
       return { rows };
     }
 
-    if (sql.startsWith("SELECT id::text, name FROM public.businesses")) {
-      const found = this.database.businesses.get(String(values[0]));
-      return { rows: found ? [{ id: found.id, name: found.name }] : [] };
+    if (sql.startsWith("SELECT id::text, name, join_code_hash FROM public.businesses")) {
+      const candidates = values[0] as string[];
+      const found = [...this.database.businesses.entries()].find(([hash]) =>
+        candidates.includes(hash),
+      );
+      return {
+        rows: found ? [{ id: found[1].id, name: found[1].name, join_code_hash: found[0] }] : [],
+      };
     }
 
     if (sql.startsWith("WITH expired AS")) {

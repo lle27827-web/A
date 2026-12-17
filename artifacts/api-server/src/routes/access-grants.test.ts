@@ -5,14 +5,20 @@ import { once } from "node:events";
 import { ownerPermissions } from "../lib/facility-permissions";
 import accessGrantsRouter from "./access-grants";
 
-test("normal SQL access-grant creation rejects a missing idempotency key before writing", async () => {
+test("normal SQL access-grant creation rejects a missing idempotency key before database access", async () => {
   const app = express();
   app.use(express.json());
   app.use((_req, res, next) => {
     res.locals.facilityAuth = {
+      authConfigured: true,
       authenticated: true,
       isOwner: true,
+      isPlatformAdmin: false,
+      userId: "user_test_owner",
       businessId: "00000000-0000-4000-8000-000000000001",
+      businessName: "Test business",
+      role: "owner",
+      businesses: [],
       email: `owner-${Date.now()}@example.test`,
       permissions: ownerPermissions(),
     };

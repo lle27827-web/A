@@ -39,6 +39,8 @@ router.post("/access-grants", massageHandler(async (req, res) => {
   const businessId = currentFacilityBusinessId(res);
   const input = parseInput(SaveAccessGrantBody, { ...req.body, email: typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : req.body?.email });
   if (input.email === ownerEmail()) throw new MassageError(400, "Chủ sở hữu luôn có đầy đủ quyền, không cần cấp quyền.");
+  // Reject malformed write requests before querying the business registry.
+  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "cấp quyền");
   if (!await isActiveBusinessMemberEmail(businessId, input.email)) {
     throw new MassageError(400, "Chỉ có thể cấp quyền cho tài khoản đang tham gia cơ sở này.");
   }
@@ -55,7 +57,6 @@ router.post("/access-grants", massageHandler(async (req, res) => {
   if (permissions.editAppointments && !permissions.viewAppointments) throw new MassageError(400, "Cần quyền xem lịch hẹn trước khi cho phép quản lý lịch hẹn.");
   if (permissions.editEmployees && !permissions.allEmployees && !permissions.employeeIds.length) throw new MassageError(400, "Hãy chọn nhân viên được xem và chỉnh sửa.");
   if (permissions.deleteEmployees && !permissions.allEmployees && !permissions.employeeIds.length) throw new MassageError(400, "Hãy chọn phạm vi nhân viên trước khi cấp quyền xóa.");
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "cấp quyền");
   if (!status.isOwner) {
     if (!permissionsWithinDelegationScope(status.permissions, permissions)) {
       throw new MassageError(403, "Chỉ được cấp quyền bằng hoặc thấp hơn phạm vi quyền của bạn.");
