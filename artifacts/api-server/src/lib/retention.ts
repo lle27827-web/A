@@ -6,7 +6,7 @@ import {
   isPartitionedStorageEnabled,
   readPartitionedTable,
   serviceSessionsTable,
-  personalSessionsTable,
+  withBusinessRegistryClient,
 } from "@workspace/db";
 import { retentionCutoffDate } from "./retention-window";
 import { deleteMutation, upsertMutation } from "./partitioned-mutations";
@@ -400,110 +400,72 @@ export async function deleteFacilityHistoryDateRange(
   });
 }
 
-/**
- * Remove employee/personal work records older than five years. Card-linked
- * visits are copied to the permanent card ledger first, in the same transaction,
- * so the redeemed minutes remain consumed and the card history remains complete.
- */
-export async function cleanupExpiredHistory() {
-  const cutoff = retentionCutoffDate();
+type BusinessRetentionConfig = { businessId: string; timeZone: string };
+
+async function getBusinessRetentionConfig(businessId: string): Promise<BusinessRetentionConfig> {
+  const result = await withBusinessRegistryClient((client) => client.query(
+    `SELECT id::text AS business_id, COALESCE(NULLIF(time_zone, ''), 'Asia/Ho_Chi_Minh') AS time_zone FROM public.businesses WHERE id = $1::uuid AND active = true`,
+    [businessId],
+  ));
+  const row = result.rows[0];
+  if (!row) throw new MassageError(404, "Không tìm thấy doanh nghiệp đang hoạt động.");
+  return { businessId: String(row.business_id), timeZone: String(row.time_zone) };
+}
+
+async function listBusinessRetentionConfigs(): Promise<BusinessRetentionConfig[]> {
+  const result = await withBusinessRegistryClient((client) => client.query(
+    `SELECT id::text AS business_id, COALESCE(NULLIF(time_zone, ''), 'Asia/Ho_Chi_Minh') AS time_zone FROM public.businesses WHERE active = true ORDER BY id`,
+  ));
+  return result.rows.map((row) => ({ businessId: String(row.business_id), timeZone: String(row.time_zone) }));
+}
+
+export async function previewExpiredHistoryForBusiness(businessId: string) {
+  const config = await getBusinessRetentionConfig(businessId);
+  const cutoffDate = retentionCutoffDate(new Date(), config.timeZone);
   if (isPartitionedStorageEnabled()) {
-    const [attendanceRaw, sessionsRaw, archivedRaw, personalRaw] = await Promise.all([
-      readPartitionedTable("attendance", undefined, { allBusinesses: true }),
-      readPartitionedTable("service_sessions", undefined, { allBusinesses: true }),
-      readPartitionedTable("card_usage_history", undefined, { allBusinesses: true }),
-      readPartitionedTable("personal_sessions"),
+    const [attendanceRaw, sessionsRaw] = await Promise.all([
+      readPartitionedTable("attendance", { businessId }),
+      readPartitionedTable("service_sessions", { businessId }),
     ]);
-    const attendance = (attendanceRaw as unknown as (typeof attendanceTable.$inferSelect)[])
-      .filter((row) => row.workDate < cutoff);
-    const sessions = (sessionsRaw as unknown as (typeof serviceSessionsTable.$inferSelect)[])
-      .filter((row) => row.workDate < cutoff);
-    const archived = archivedRaw as unknown as (typeof cardUsageHistoryTable.$inferSelect)[];
-    const archivedIds = new Set(archived.map((row) => row.sourceSessionId));
-    const cardUses = sessions.filter((row) => row.cardId !== null && !archivedIds.has(row.id));
-    const personalSessions = (personalRaw as unknown as (typeof personalSessionsTable.$inferSelect)[])
-      .filter((row) => row.workDate < cutoff);
-    const mutations = [
-      ...cardUses.map((row) => upsertMutation("card_usage_history", row.id, {
-        businessId: row.businessId,
-        sourceSessionId: row.id,
-        cardId: row.cardId!,
-        memberId: row.memberId,
-        employeeName: row.employeeName,
-        customerName: row.customerName,
-        serviceType: row.serviceType,
-        serviceTypeId: row.serviceTypeId,
-        workDate: row.workDate,
-        minutes: row.minutes,
-        customerHourlyRate: row.customerHourlyRate,
-        customerCharge: row.customerCharge,
-        hourlyRate: row.hourlyRate,
-        earnings: row.earnings,
-        isNightShift: row.isNightShift,
-        note: row.note,
-        createdAt: row.createdAt,
-      })),
-      ...sessions.map((row) => deleteMutation("service_sessions", row.id)),
-      ...attendance.map((row) => deleteMutation("attendance", row.id)),
-      ...personalSessions.map((row) => deleteMutation("personal_sessions", row.id)),
-    ];
-    if (mutations.length) {
-      await commitRetentionMutationBatches(mutations, {
-        action: "retention.cleanup",
-        rangeKey: `before:${cutoff}`,
-      });
-    }
-    return {
-      cutoffDate: cutoff,
-      archivedCardUses: cardUses.length,
-      deletedServiceSessions: sessions.length,
-      deletedAttendance: attendance.length,
-      deletedPersonalSessions: personalSessions.length,
-    };
+    const attendance = (attendanceRaw as unknown as (typeof attendanceTable.$inferSelect)[]).filter((row) => row.businessId === businessId && row.workDate < cutoffDate);
+    const sessions = (sessionsRaw as unknown as (typeof serviceSessionsTable.$inferSelect)[]).filter((row) => row.businessId === businessId && row.workDate < cutoffDate);
+    return { businessId, cutoffDate, timeZone: config.timeZone, attendanceCount: attendance.length, serviceSessionCount: sessions.filter((row) => row.cardId === null).length, protectedCardSessionCount: sessions.filter((row) => row.cardId !== null).length };
+  }
+  const result = await db.execute(sql`SELECT (SELECT count(*)::int FROM public.attendance WHERE business_id = ${businessId} AND work_date < ${cutoffDate}::date) AS attendance_count, (SELECT count(*)::int FROM public.service_sessions WHERE business_id = ${businessId} AND card_id IS NULL AND work_date < ${cutoffDate}::date) AS service_session_count, (SELECT count(*)::int FROM public.service_sessions WHERE business_id = ${businessId} AND card_id IS NOT NULL AND work_date < ${cutoffDate}::date) AS protected_card_session_count`);
+  const row = result.rows[0] as Record<string, unknown>;
+  return { businessId, cutoffDate, timeZone: config.timeZone, attendanceCount: Number(row.attendance_count ?? 0), serviceSessionCount: Number(row.service_session_count ?? 0), protectedCardSessionCount: Number(row.protected_card_session_count ?? 0) };
+}
+
+export async function deleteExpiredHistoryForBusiness(businessId: string, operationId?: string) {
+  const config = await getBusinessRetentionConfig(businessId);
+  const cutoffDate = retentionCutoffDate(new Date(), config.timeZone);
+  if (isPartitionedStorageEnabled()) {
+    const [attendanceRaw, sessionsRaw] = await Promise.all([
+      readPartitionedTable("attendance", { businessId }),
+      readPartitionedTable("service_sessions", { businessId }),
+    ]);
+    const allSessions = sessionsRaw as unknown as (typeof serviceSessionsTable.$inferSelect)[];
+    const attendance = (attendanceRaw as unknown as (typeof attendanceTable.$inferSelect)[]).filter((row) => row.businessId === businessId && row.workDate < cutoffDate);
+    const sessions = allSessions.filter((row) => row.businessId === businessId && row.cardId === null && row.workDate < cutoffDate);
+    const mutations = [...sessions.map((row) => deleteMutation("service_sessions", row.id)), ...attendance.map((row) => deleteMutation("attendance", row.id))];
+    if (mutations.length) await commitRetentionMutationBatches(mutations, { requestId: operationId, action: "retention.cleanup", rangeKey: `${businessId}:before:${cutoffDate}` });
+    return { businessId, cutoffDate, timeZone: config.timeZone, deletedAttendance: attendance.length, deletedServiceSessions: sessions.length, preservedCardSessions: allSessions.filter((row) => row.businessId === businessId && row.cardId !== null && row.workDate < cutoffDate).length, archivedCardUses: 0 };
   }
   return db.transaction(async (tx) => {
     await tx.execute(sql`SET LOCAL lock_timeout = '15s'`);
     await tx.execute(sql`SET LOCAL statement_timeout = '120s'`);
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('so-cong:history-retention', 0))`);
-
-    const archived = await tx.execute(sql`
-      INSERT INTO public.card_usage_history (
-        business_id, source_session_id, card_id, member_id, employee_name, customer_name,
-        service_type, service_type_id, work_date, minutes, customer_hourly_rate,
-        customer_charge, hourly_rate, earnings, is_night_shift, note, created_at
-      )
-      SELECT
-        business_id, id, card_id, member_id, employee_name, customer_name,
-        service_type, service_type_id, work_date, minutes, customer_hourly_rate,
-        customer_charge, hourly_rate, earnings, is_night_shift, note, created_at
-      FROM public.service_sessions
-      WHERE card_id IS NOT NULL AND work_date < ${cutoff}::date
-      ON CONFLICT (source_session_id) DO NOTHING
-      RETURNING source_session_id
-    `);
-
-    const deletedSessions = await tx.execute(sql`
-      DELETE FROM public.service_sessions
-      WHERE work_date < ${cutoff}::date
-      RETURNING id
-    `);
-    const deletedAttendance = await tx.execute(sql`
-      DELETE FROM public.attendance
-      WHERE work_date < ${cutoff}::date
-      RETURNING id
-    `);
-    const deletedPersonalSessions = await tx.execute(sql`
-      DELETE FROM public.personal_sessions
-      WHERE work_date < ${cutoff}::date
-      RETURNING id
-    `);
-
-    return {
-      cutoffDate: cutoff,
-      archivedCardUses: archived.rows.length,
-      deletedServiceSessions: deletedSessions.rows.length,
-      deletedAttendance: deletedAttendance.rows.length,
-      deletedPersonalSessions: deletedPersonalSessions.rows.length,
-    };
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`so-cong:history-retention:${businessId}`}, 0))`);
+    const deletedSessions = await tx.execute(sql`DELETE FROM public.service_sessions WHERE business_id = ${businessId} AND card_id IS NULL AND work_date < ${cutoffDate}::date RETURNING id`);
+    const deletedAttendance = await tx.execute(sql`DELETE FROM public.attendance WHERE business_id = ${businessId} AND work_date < ${cutoffDate}::date RETURNING id`);
+    const protectedCards = await tx.execute(sql`SELECT count(*)::int AS count FROM public.service_sessions WHERE business_id = ${businessId} AND card_id IS NOT NULL AND work_date < ${cutoffDate}::date`);
+    return { businessId, cutoffDate, timeZone: config.timeZone, deletedAttendance: deletedAttendance.rows.length, deletedServiceSessions: deletedSessions.rows.length, preservedCardSessions: Number((protectedCards.rows[0] as Record<string, unknown> | undefined)?.count ?? 0), archivedCardUses: 0 };
   });
+}
+
+/** Process active tenants independently. Every deletion is tenant-scoped; all card-related rows remain untouched. */
+export async function cleanupExpiredHistory() {
+  const businesses = await listBusinessRetentionConfigs();
+  const results = [];
+  for (const business of businesses) results.push(await deleteExpiredHistoryForBusiness(business.businessId));
+  return { processedBusinesses: results.length, results, totals: results.reduce((total, result) => ({ deletedAttendance: total.deletedAttendance + result.deletedAttendance, deletedServiceSessions: total.deletedServiceSessions + result.deletedServiceSessions, preservedCardSessions: total.preservedCardSessions + result.preservedCardSessions }), { deletedAttendance: 0, deletedServiceSessions: 0, preservedCardSessions: 0 }) };
 }

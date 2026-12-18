@@ -16,6 +16,7 @@ export const businessesTable = pgTable("businesses", {
   facilityTaxCode: text("facility_tax_code").notNull().default(""),
   facilityPhone: text("facility_phone").notNull().default(""),
   printProfileUpdatedAt: timestamp("print_profile_updated_at", { withTimezone: true }).notNull().defaultNow(),
+  timeZone: text("time_zone").notNull().default("Asia/Ho_Chi_Minh"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
