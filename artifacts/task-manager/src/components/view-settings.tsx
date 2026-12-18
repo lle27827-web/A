@@ -146,7 +146,7 @@ export function ViewSettings({ prefs, members, open, onOpenChange, onApply, isOw
           {activePanel === null && (
             <label className="settings-link" htmlFor="settings-language">
               <Languages size={17} aria-hidden="true" />
-              <span className="grow"><strong>{t('language')}</strong><span className="muted">Choose the language used by supported screens</span></span>
+              <span className="grow"><strong>{t('language')}</strong></span>
               <select id="settings-language" value={language} onChange={(event) => setLanguage(event.target.value as typeof language)} data-testid="select-interface-language">
                 {LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.nativeLabel}</option>)}
               </select>

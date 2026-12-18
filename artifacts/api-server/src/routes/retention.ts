@@ -18,7 +18,12 @@ router.delete("/retention/expired", requireOwner, async (req, res, next): Promis
   try {
     res.set("Cache-Control", "no-store");
     const businessId = currentFacilityBusinessId(res);
-    const result = await deleteExpiredHistoryForBusiness(businessId, req.get("Idempotency-Key"));
+    const expectedCutoffDate = req.body?.cutoffDate;
+    if (typeof expectedCutoffDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(expectedCutoffDate)) {
+      res.status(400).json({ error: "Thiếu mốc thời gian từ bản xem trước." });
+      return;
+    }
+    const result = await deleteExpiredHistoryForBusiness(businessId, req.get("Idempotency-Key"), expectedCutoffDate);
     req.log?.info(result, "Business five-year history cleanup completed");
     res.json(result);
   } catch (error) { next(error); }

@@ -56,7 +56,7 @@ export function HistoryDeleteDialog({ onClose }: { onClose: () => void }) {
     setPending(true);
     setDeleteError(null);
     try {
-      const result = await customFetch<DeleteResult>('/api/retention/expired', { method: 'DELETE' });
+      const result = await customFetch<DeleteResult>('/api/retention/expired', { method: 'DELETE', body: JSON.stringify({ cutoffDate: preview.cutoffDate }) });
       setCompleted(result);
       await cache.invalidateQueries({
         predicate: ({ queryKey }) => {
@@ -79,7 +79,7 @@ export function HistoryDeleteDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Xóa lịch sử cũ hơn 5 năm" onClose={pending ? () => undefined : onClose}
       testId="dialog-delete-attendance-history">
       <p className="muted" role="note">
-        Chỉ xóa lịch sử chấm công và ca dịch vụ không sử dụng thẻ của doanh nghiệp đang chọn, trước mốc thời gian riêng của doanh nghiệp này.
+        Chỉ xóa lịch sử chấm công và ca dịch vụ không sử dụng thẻ của doanh nghiệp đang chọn, trước mốc thời gian riêng của doanh nghiệp này. Sổ chấm công cá nhân không bị ảnh hưởng.
         Hồ sơ thẻ, số dư, nạp thẻ, lịch sử sử dụng thẻ và các ca có liên kết thẻ luôn được giữ nguyên.
       </p>
       {completed ? (

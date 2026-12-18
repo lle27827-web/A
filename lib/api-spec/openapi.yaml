@@ -55,6 +55,15 @@ paths:
       operationId: deleteExpiredHistory
       tags: [retention]
       summary: Xóa dữ liệu quá 5 năm trong phạm vi doanh nghiệp đang xác thực
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cutoffDate]
+              properties:
+                cutoffDate: { type: string, format: date }
       responses:
         "200":
           description: Đã xóa dữ liệu hết hạn, giữ nguyên mọi dữ liệu thẻ

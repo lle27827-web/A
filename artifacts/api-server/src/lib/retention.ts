@@ -440,9 +440,12 @@ export async function previewExpiredHistoryForBusiness(businessId: string) {
   return { businessId, cutoffDate, timeZone: config.timeZone, attendanceCount: Number(row.attendance_count ?? 0), serviceSessionCount: Number(row.service_session_count ?? 0), protectedCardSessionCount: Number(row.protected_card_session_count ?? 0) };
 }
 
-export async function deleteExpiredHistoryForBusiness(businessId: string, operationId?: string) {
+export async function deleteExpiredHistoryForBusiness(businessId: string, operationId?: string, expectedCutoffDate?: string) {
   const config = await getBusinessRetentionConfig(businessId);
   const cutoffDate = retentionCutoffDate(new Date(), config.timeZone);
+  if (expectedCutoffDate && expectedCutoffDate !== cutoffDate) {
+    throw new MassageError(409, "Mốc lưu trữ đã thay đổi. Hãy tải lại bản xem trước trước khi xác nhận xóa.");
+  }
   if (isPartitionedStorageEnabled()) {
     const [attendanceRaw, sessionsRaw] = await Promise.all([
       readPartitionedTable("attendance", { businessId }),
