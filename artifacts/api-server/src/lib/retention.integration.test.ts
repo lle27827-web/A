@@ -14,12 +14,13 @@ test("tenant retention isolates businesses and never changes card data", {
     throw new Error("RETENTION_TEST_DATABASE_URL must point to a local isolated database.");
   }
   process.env.DATABASE_URL = testDatabaseUrl!;
+  process.env.DATABASE_URL_1 = testDatabaseUrl!;
+  process.env.DATABASE_URL_2 = testDatabaseUrl!;
   process.env.DATABASE_URL_3 = testDatabaseUrl!;
   process.env.NEON_DB3_DIRECT_URL = testDatabaseUrl!;
   process.env.DATABASE_FAILOVER_COORDINATOR_BACKEND = "database_url_3";
   process.env.VERCEL = "";
   delete process.env.DATABASE_STORAGE_MODE;
-  delete process.env.DATABASE_URL_1;
   delete process.env.NEON_DB1_DIRECT_URL;
   delete process.env.NEON_SOURCE_DIRECT_URL;
 
