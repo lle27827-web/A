@@ -36,7 +36,6 @@ test("tenant retention isolates businesses and never changes card data", {
         id uuid PRIMARY KEY, active boolean NOT NULL DEFAULT true,
         time_zone text NOT NULL DEFAULT 'Asia/Ho_Chi_Minh'
       );
-      INSERT INTO public.businesses (id, time_zone) VALUES ($1, 'Asia/Ho_Chi_Minh'), ($2, 'America/Los_Angeles');
       CREATE TABLE public.treatment_cards (id integer PRIMARY KEY, total_minutes integer NOT NULL);
       CREATE TABLE public.card_top_ups (id integer PRIMARY KEY, card_id integer NOT NULL, minutes integer NOT NULL, amount integer NOT NULL);
       CREATE TABLE public.service_sessions (
@@ -49,7 +48,8 @@ test("tenant retention isolates businesses and never changes card data", {
       );
       CREATE TABLE public.attendance (id serial PRIMARY KEY, business_id text NOT NULL, work_date date NOT NULL);
       CREATE TABLE public.personal_sessions (id serial PRIMARY KEY, work_date date NOT NULL);
-    `, [businessA, businessB]);
+    `);
+    await setupPool.query("INSERT INTO public.businesses (id, time_zone) VALUES ($1, 'Asia/Ho_Chi_Minh'), ($2, 'America/Los_Angeles')", [businessA, businessB]);
 
     const migrationPath = resolve(process.cwd(), "../../lib/db/drizzle/0011_card_usage_history.sql");
     const migration = await readFile(migrationPath, "utf8");
