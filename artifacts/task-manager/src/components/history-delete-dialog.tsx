@@ -1,10 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  getPreviewRetentionDateRangeQueryKey,
-  useDeleteRetentionDateRange,
-  usePreviewRetentionDateRange,
-} from '@workspace/api-client-react';
+import { customFetch } from '@workspace/api-client-react';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { ErrorBanner, Modal, Skeleton } from '@/components/modal';
 import { errorText } from '@/lib/massage';
@@ -12,209 +8,121 @@ import { errorText } from '@/lib/massage';
 const count = new Intl.NumberFormat('vi-VN');
 const deleteConfirmation = 'XÓA';
 
-function vietnamDate(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const value = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${value.year}-${value.month}-${value.day}`;
-}
-
-function oneYearBefore(date: string) {
-  const [year, month, day] = date.split('-').map(Number);
-  const previousYear = year - 1;
-  const lastDayOfMonth = new Date(Date.UTC(previousYear, month, 0)).getUTCDate();
-  return `${previousYear}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDayOfMonth)).padStart(2, '0')}`;
-}
-
+type RetentionPreview = {
+  businessId: string;
+  cutoffDate: string;
+  timeZone: string;
+  attendanceCount: number;
+  serviceSessionCount: number;
+  protectedCardSessionCount: number;
+};
 type DeleteResult = {
-  fromDate: string;
-  toDate: string;
+  businessId: string;
+  cutoffDate: string;
+  timeZone: string;
   deletedAttendance: number;
   deletedServiceSessions: number;
+  preservedCardSessions: number;
   archivedCardUses: number;
 };
 
 export function HistoryDeleteDialog({ onClose }: { onClose: () => void }) {
   const cache = useQueryClient();
-  const removeRange = useDeleteRetentionDateRange();
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [preview, setPreview] = useState<RetentionPreview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [confirmation, setConfirmation] = useState('');
+  const [pending, setPending] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
   const [completed, setCompleted] = useState<DeleteResult | null>(null);
-  const range = { fromDate, toDate };
-  const validRange = Boolean(fromDate && toDate && fromDate <= toDate);
-  const preview = usePreviewRetentionDateRange(range, {
-    query: {
-      enabled: validRange && !completed,
-      queryKey: getPreviewRetentionDateRangeQueryKey(range),
-    },
-  });
-  const previewCounts = preview.data;
-  const hasRecords = Boolean(
-    previewCounts &&
-    (previewCounts.attendanceCount > 0 || previewCounts.serviceSessionCount > 0),
-  );
-  const today = vietnamDate();
-  const recentCutoff = oneYearBefore(today);
-  const affectsRecentHistory = Boolean(
-    validRange && fromDate <= today && toDate >= recentCutoff,
-  );
-  const confirmed = confirmation.trim() === deleteConfirmation;
-  function updateDate(field: 'fromDate' | 'toDate', value: string) {
-    if (field === 'fromDate') setFromDate(value);
-    else setToDate(value);
-    setConfirmation('');
-    setCompleted(null);
-    removeRange.reset();
+
+  async function loadPreview() {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const result = await customFetch<RetentionPreview>('/api/retention/expired', { method: 'GET' });
+      setPreview(result);
+    } catch (error) {
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function deleteSelectedRange() {
-    if (!validRange || !hasRecords || !confirmed || removeRange.isPending) return;
-    removeRange.mutate({ data: range }, {
-      onSuccess: async (result) => {
-        setCompleted(result);
-        await Promise.all([
-          cache.invalidateQueries({ queryKey: getPreviewRetentionDateRangeQueryKey(range) }),
-          cache.invalidateQueries({
-            predicate: ({ queryKey }) => {
-              const path = String(queryKey[0] ?? '');
-              return [
-                '/api/attendance',
-                '/api/service-sessions',
-                '/api/massage-summary',
-                '/api/member-payroll',
-                '/api/history-months',
-                '/api/retention/',
-                '/api/treatment-cards',
-              ].some((prefix) => path.startsWith(prefix));
-            },
-          }),
-        ]);
-      },
-    });
+  useEffect(() => { void loadPreview(); }, []);
+
+  async function deleteExpired() {
+    if (!preview || confirmation.trim() !== deleteConfirmation || pending) return;
+    setPending(true);
+    setDeleteError(null);
+    try {
+      const result = await customFetch<DeleteResult>('/api/retention/expired', { method: 'DELETE' });
+      setCompleted(result);
+      await cache.invalidateQueries({
+        predicate: ({ queryKey }) => {
+          const path = String(queryKey[0] ?? '');
+          return ['/api/attendance', '/api/service-sessions', '/api/massage-summary',
+            '/api/member-payroll', '/api/history-months', '/api/retention/', '/api/treatment-cards']
+            .some((prefix) => path.startsWith(prefix));
+        },
+      });
+    } catch (error) {
+      setDeleteError(error);
+    } finally {
+      setPending(false);
+    }
   }
+
+  const hasRecords = Boolean(preview && (preview.attendanceCount > 0 || preview.serviceSessionCount > 0));
 
   return (
-    <Modal
-      title="Xóa lịch sử chấm công"
-      onClose={removeRange.isPending ? () => undefined : onClose}
-      testId="dialog-delete-attendance-history"
-    >
+    <Modal title="Xóa lịch sử cũ hơn 5 năm" onClose={pending ? () => undefined : onClose}
+      testId="dialog-delete-attendance-history">
       <p className="muted" role="note">
-        Chỉ xóa lịch sử cơ sở trong khoảng ngày đã chọn. Sổ cá nhân, nhật ký và số dư thẻ được giữ nguyên; kho phân vùng có thể chưa giảm dung lượng vật lý ngay.
+        Chỉ xóa lịch sử chấm công và ca dịch vụ không sử dụng thẻ của doanh nghiệp đang chọn, trước mốc thời gian riêng của doanh nghiệp này.
+        Hồ sơ thẻ, số dư, nạp thẻ, lịch sử sử dụng thẻ và các ca có liên kết thẻ luôn được giữ nguyên.
       </p>
-
       {completed ? (
         <div className="banner soft" role="status" data-testid="status-history-range-deleted">
-          Đã xóa từ {completed.fromDate} đến {completed.toDate}: {count.format(completed.deletedAttendance)} dòng chấm công và {count.format(completed.deletedServiceSessions)} ca dịch vụ. Đã lưu {count.format(completed.archivedCardUses)} lượt dùng thẻ vào nhật ký.
+          Đã hoàn tất cho doanh nghiệp này. Mốc lưu trữ: {completed.cutoffDate} ({completed.timeZone}).
+          Đã xóa {count.format(completed.deletedAttendance)} dòng chấm công và {count.format(completed.deletedServiceSessions)} ca dịch vụ không liên kết thẻ.
+          Đã giữ nguyên {count.format(completed.preservedCardSessions)} ca có liên kết thẻ.
         </div>
       ) : (
         <>
-          <div className="form-grid">
-            <label className="field" htmlFor="delete-history-from-date">
-              Từ ngày
-              <input
-                id="delete-history-from-date"
-                type="date"
-                value={fromDate}
-                disabled={removeRange.isPending}
-                onChange={(event) => updateDate('fromDate', event.target.value)}
-                data-testid="input-delete-history-from-date"
-              />
-            </label>
-            <label className="field" htmlFor="delete-history-to-date">
-              Đến ngày
-              <input
-                id="delete-history-to-date"
-                type="date"
-                value={toDate}
-                disabled={removeRange.isPending}
-                onChange={(event) => updateDate('toDate', event.target.value)}
-                data-testid="input-delete-history-to-date"
-              />
-            </label>
-          </div>
-
-          {fromDate && toDate && fromDate > toDate && (
-            <p className="form-error" role="alert">Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.</p>
-          )}
-
-          {validRange && preview.isLoading && (
-            <Skeleton rows={2} label="Đang đếm dữ liệu trong khoảng ngày đã chọn" />
-          )}
-          {validRange && preview.isError && (
-            <ErrorBanner
-              text={errorText(preview.error, 'Không xem trước được lịch sử trong khoảng ngày này.')}
-              onRetry={() => void preview.refetch()}
-            />
-          )}
-          {validRange && previewCounts && (
-            <div className="banner soft" role="status" data-testid="status-delete-history-range-impact">
-              {count.format(previewCounts.attendanceCount)} dòng chấm công · {count.format(previewCounts.serviceSessionCount)} ca dịch vụ · {count.format(previewCounts.cardUseCount)} lượt dùng thẻ sẽ được giữ trong nhật ký.
-            </div>
-          )}
-          {hasRecords && (
+          {loading && <Skeleton rows={2} label="Đang kiểm tra lịch sử cũ hơn 5 năm của doanh nghiệp này" />}
+          {loadError && <ErrorBanner text={errorText(loadError, 'Không tải được bản xem trước lịch sử.')} onRetry={() => void loadPreview()} />}
+          {preview && (
             <>
-              <div
-                className={affectsRecentHistory ? 'form-error' : 'banner soft'}
-                role={affectsRecentHistory ? 'alert' : 'note'}
-                data-testid="warning-delete-history-impact"
-              >
-                <strong>{affectsRecentHistory ? 'Cảnh báo: khoảng chọn có dữ liệu trong 12 tháng gần đây.' : 'Ảnh hưởng khi xóa'}</strong>
-                <div>Chấm công, ca dịch vụ, doanh thu và tiền công của khoảng này sẽ bị xóa khỏi lịch sử cơ sở.</div>
-                <div>Nhật ký dùng thẻ được lưu vĩnh viễn; số giờ không hoàn lại. Nhật ký đã lưu không thể sửa, xóa hoặc hoàn tiền.</div>
+              <div className="banner soft" role="status" data-testid="status-delete-history-range-impact">
+                Mốc xóa: <strong>{preview.cutoffDate}</strong> · Múi giờ: {preview.timeZone}
+                <div>{count.format(preview.attendanceCount)} dòng chấm công và {count.format(preview.serviceSessionCount)} ca không liên kết thẻ đủ điều kiện xóa.</div>
+                <div>{count.format(preview.protectedCardSessionCount)} ca có liên kết thẻ được bảo vệ.</div>
               </div>
-              <label className="field" htmlFor="delete-history-confirmation">
-                Nhập <strong>{deleteConfirmation}</strong> để xóa {fromDate} đến {toDate}
-                <input
-                  id="delete-history-confirmation"
-                  type="text"
-                  autoComplete="off"
-                  value={confirmation}
-                  disabled={removeRange.isPending}
-                  onChange={(event) => setConfirmation(event.target.value)}
-                  data-testid="input-delete-history-confirmation"
-                />
-              </label>
-            </>
-          )}
-          {validRange && previewCounts && !hasRecords && (
-            <div className="empty small" role="status">Không có lịch sử cơ sở trong khoảng ngày này.</div>
-          )}
-
-          {hasRecords && (
-            <>
-              {removeRange.isError && (
-                <p className="form-error" role="alert">
-                  {errorText(removeRange.error, 'Không xóa được lịch sử. Dữ liệu chưa được xóa nếu giao dịch bị lỗi.')}
-                </p>
+              {!hasRecords && <div className="empty small" role="status">Không có dữ liệu đủ điều kiện xóa.</div>}
+              {hasRecords && (
+                <>
+                  <div className="banner soft" role="note">
+                    Chỉ dữ liệu cũ hơn mốc trên của doanh nghiệp đang chọn được xóa. Dữ liệu trong 5 năm gần nhất và toàn bộ dữ liệu thẻ không bị thay đổi.
+                  </div>
+                  <label className="field" htmlFor="delete-history-confirmation">
+                    Nhập <strong>{deleteConfirmation}</strong> để xác nhận xóa lịch sử quá 5 năm
+                    <input id="delete-history-confirmation" type="text" autoComplete="off" value={confirmation}
+                      disabled={pending} onChange={(event) => setConfirmation(event.target.value)}
+                      data-testid="input-delete-history-confirmation" />
+                  </label>
+                </>
               )}
             </>
           )}
-
+          {deleteError && <p className="form-error" role="alert">{errorText(deleteError, 'Không xóa được lịch sử. Hãy kiểm tra lại trạng thái trước khi thử lại.')}</p>}
           <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={onClose}
-              disabled={removeRange.isPending}
-              data-testid="button-cancel-delete-history"
-            >
-              Hủy
-            </button>
-            <button
-              type="button"
-              className="btn danger"
-              onClick={deleteSelectedRange}
-              disabled={!validRange || !hasRecords || !confirmed || preview.isLoading || preview.isError || removeRange.isPending}
-              data-testid="button-confirm-delete-history"
-            >
-              {removeRange.isPending ? <LoaderCircle className="spin" size={14} /> : <Trash2 size={14} aria-hidden="true" />}
-              Xóa lịch sử
+            <button type="button" className="btn ghost" onClick={onClose} disabled={pending}>Hủy</button>
+            <button type="button" className="btn danger" onClick={() => void deleteExpired()}
+              disabled={!preview || !hasRecords || confirmation.trim() !== deleteConfirmation || pending || loading}
+              data-testid="button-confirm-delete-history">
+              {pending ? <LoaderCircle className="spin" size={14} /> : <Trash2 size={14} aria-hidden="true" />}
+              Xóa lịch sử quá 5 năm
             </button>
           </div>
         </>
