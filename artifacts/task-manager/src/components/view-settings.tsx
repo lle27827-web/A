@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Languages } from 'lucide-react';
+import { LANGUAGE_OPTIONS, useLanguage } from '@/lib/language';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import type { AuthStatus, FacilityPermissions, MemberRecord } from '@workspace/api-client-react';
 import { ArrowLeft, BookHeart, Building2, ChevronDown, ChevronRight, CreditCard, History, Home, Keyboard, KeyRound, Menu, Printer, Trash2, X } from 'lucide-react';
@@ -86,6 +88,7 @@ export function ViewSettings({ prefs, members, open, onOpenChange, onApply, isOw
   onRefreshStatus?: () => Promise<AuthStatus | undefined>;
   onRoleSelected?: (role: BusinessRolePreference) => void;
 }) {
+  const { language, setLanguage, t } = useLanguage();
   const canViewEmployees = permissions.allEmployees || permissions.employeeIds.length > 0;
   const canHistory = canViewEmployees || permissions.viewRevenue;
   const [grantsOpen, setGrantsOpen] = useState(false);
@@ -126,7 +129,7 @@ export function ViewSettings({ prefs, members, open, onOpenChange, onApply, isOw
               billing: 'Phí và thanh toán',
               shortcuts: 'Phím tắt',
               printing: 'In phiếu và thẻ',
-            } as const)[activePanel] : 'Cài đặt'}</h2></DialogPrimitive.Title>
+            } as const)[activePanel] : t('settings')}</h2></DialogPrimitive.Title>
             <DialogPrimitive.Close asChild><button type="button" className="icon-btn" aria-label="Đóng cài đặt"><X size={18} /></button></DialogPrimitive.Close>
           </div>
           <>
@@ -140,27 +143,37 @@ export function ViewSettings({ prefs, members, open, onOpenChange, onApply, isOw
           </DialogPrimitive.Description>
           <AccountEmailSetting email={businessStatus?.email} />
 
+          {activePanel === null && (
+            <label className="settings-link" htmlFor="settings-language">
+              <Languages size={17} aria-hidden="true" />
+              <span className="grow"><strong>{t('language')}</strong><span className="muted">Choose the language used by supported screens</span></span>
+              <select id="settings-language" value={language} onChange={(event) => setLanguage(event.target.value as typeof language)} data-testid="select-interface-language">
+                {LANGUAGE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.nativeLabel}</option>)}
+              </select>
+            </label>
+          )}
+
           {activePanel === null ? <>
           <Link href="/personal" className="settings-link personal-entry" onClick={() => onOpenChange(false)} data-testid="link-personal-notebook">
-            <BookHeart size={17} aria-hidden="true" /><span className="grow"><strong>Chấm công cá nhân</strong><span className="muted">Sổ riêng của tài khoản bạn</span></span><ChevronRight size={16} aria-hidden="true" />
+            <BookHeart size={17} aria-hidden="true" /><span className="grow"><strong>{t('personalAttendance')}</strong><span className="muted">{t('personalNotebook')}</span></span><ChevronRight size={16} aria-hidden="true" />
           </Link>
 
           {businessStatus && onBusinessSelected && onContinuePersonal && onRefreshStatus && (
             <button type="button" className="settings-link"
               onClick={() => setActivePanel('business')} data-testid="button-open-business-access">
-              <Building2 size={15} aria-hidden="true" /><span className="grow"><strong>Doanh nghiệp và mã tham gia</strong><span className="muted">Tên doanh nghiệp, mã tham gia và chuyển cơ sở</span></span><ChevronRight size={16} aria-hidden="true" />
+              <Building2 size={15} aria-hidden="true" /><span className="grow"><strong>{t('businessAccess')}</strong><span className="muted">{t('businessAccessDescription')}</span></span><ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
 
           {canHistory && (
             <button type="button" className="settings-link" onClick={() => { onOpenChange(false); setHistoryOpen(true); }} data-testid="button-open-history-months">
-              <History size={15} aria-hidden="true" /><span className="grow"><strong>Xem lịch sử tháng</strong><span className="muted">{permissions.viewRevenue ? 'Doanh thu và dữ liệu cơ sở theo tháng' : 'Nhân viên theo tháng'}</span></span><ChevronRight size={16} aria-hidden="true" />
+              <History size={15} aria-hidden="true" /><span className="grow"><strong>{t('monthlyHistory')}</strong><span className="muted">{permissions.viewRevenue ? 'Doanh thu và dữ liệu cơ sở theo tháng' : 'Nhân viên theo tháng'}</span></span><ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
 
           {canManageGrants && (
             <button type="button" className="settings-link" onClick={() => { onOpenChange(false); setGrantsOpen(true); }} data-testid="button-open-access-grants">
-              <KeyRound size={15} aria-hidden="true" /><span className="grow"><strong>Cấp quyền quản lý</strong><span className="muted">{isOwner ? 'Danh sách và quyền của nhiều tài khoản' : 'Xem và cấp trong phạm vi quyền của bạn'}</span></span><ChevronRight size={16} aria-hidden="true" />
+              <KeyRound size={15} aria-hidden="true" /><span className="grow"><strong>{t('accessGrants')}</strong><span className="muted">{isOwner ? 'Danh sách và quyền của nhiều tài khoản' : 'Xem và cấp trong phạm vi quyền của bạn'}</span></span><ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
 
@@ -179,17 +192,17 @@ export function ViewSettings({ prefs, members, open, onOpenChange, onApply, isOw
 
           {isOwner && (
             <button type="button" className="settings-link" onClick={() => { onOpenChange(false); setDeleteHistoryOpen(true); }} data-testid="button-open-delete-history">
-              <Trash2 size={15} aria-hidden="true" /><span className="grow"><strong>Xóa lịch sử chấm công</strong><span className="muted">Chọn khoảng ngày cần xóa</span></span><ChevronRight size={16} aria-hidden="true" />
+              <Trash2 size={15} aria-hidden="true" /><span className="grow"><strong>{t('deleteHistory')}</strong><span className="muted">{t('deleteHistoryDescription')}</span></span><ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
 
           {shortcutActions && <button type="button" className="settings-link" onClick={() => setActivePanel('shortcuts')} data-testid="button-open-keyboard-shortcuts">
-            <Keyboard size={15} aria-hidden="true" /><span className="grow"><strong>Phím tắt</strong><span className="muted">Gán thao tác cho bàn phím trên thiết bị</span></span><ChevronRight size={16} aria-hidden="true" />
+            <Keyboard size={15} aria-hidden="true" /><span className="grow"><strong>{t('shortcuts')}</strong><span className="muted">Gán thao tác cho bàn phím trên thiết bị</span></span><ChevronRight size={16} aria-hidden="true" />
           </button>}
 
           {onPrintPreferencesChange && (
             <button type="button" className="settings-link" onClick={() => setActivePanel('printing')} data-testid="button-open-print-settings">
-              <Printer size={15} aria-hidden="true" /><span className="grow"><strong>In phiếu và thẻ</strong><span className="muted">Tùy chỉnh mẫu, khổ giấy và tự động in</span></span><ChevronRight size={16} aria-hidden="true" />
+              <Printer size={15} aria-hidden="true" /><span className="grow"><strong>{t('printing')}</strong><span className="muted">Tùy chỉnh mẫu, khổ giấy và tự động in</span></span><ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
 
