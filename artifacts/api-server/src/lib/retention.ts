@@ -90,6 +90,8 @@ export async function deleteFacilityHistoryYear(
   operationId?: string,
   businessId = LEGACY_DEFAULT_BUSINESS_ID,
 ) {
+  void year; void operationId; void businessId;
+  throw new MassageError(410, "Xóa theo năm đã được thay bằng xóa lịch sử quá 5 năm.");
   const startDate = `${year}-01-01`;
   const endDate = `${year + 1}-01-01`;
 
@@ -213,7 +215,7 @@ export function buildPartitionedHistoryDeleteMutations(
   range: RetentionDateRange,
 ) {
   const attendance = attendanceRows.filter((row) => isWithinRetentionDateRange(row.workDate, range));
-  const sessions = sessionRows.filter((row) => isWithinRetentionDateRange(row.workDate, range));
+  const sessions = sessionRows.filter((row) => row.cardId === null && isWithinRetentionDateRange(row.workDate, range));
   const archivedSourceIds = new Set(historyRows.map((row) => row.sourceSessionId));
   const cardUsesToArchive = sessions.filter(
     (row) => row.cardId !== null && !archivedSourceIds.has(row.id),
@@ -312,6 +314,8 @@ export async function deleteFacilityHistoryDateRange(
   operationId?: string,
   businessId = LEGACY_DEFAULT_BUSINESS_ID,
 ) {
+  void input; void operationId; void businessId;
+  throw new MassageError(410, "Xóa theo khoảng ngày đã được tắt. Chỉ hỗ trợ xóa dữ liệu quá 5 năm.");
   const { fromDate, toDate } = validateRetentionDateRange(input);
   if (isPartitionedStorageEnabled()) {
     const [attendanceRaw, sessionsRaw, historyRaw] = await Promise.all([
