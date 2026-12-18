@@ -469,7 +469,28 @@ export async function deleteExpiredHistoryForBusiness(businessId: string, operat
 /** Process active tenants independently. Every deletion is tenant-scoped; all card-related rows remain untouched. */
 export async function cleanupExpiredHistory() {
   const businesses = await listBusinessRetentionConfigs();
-  const results = [];
-  for (const business of businesses) results.push(await deleteExpiredHistoryForBusiness(business.businessId));
-  return { processedBusinesses: results.length, results, totals: results.reduce((total, result) => ({ deletedAttendance: total.deletedAttendance + result.deletedAttendance, deletedServiceSessions: total.deletedServiceSessions + result.deletedServiceSessions, preservedCardSessions: total.preservedCardSessions + result.preservedCardSessions }), { deletedAttendance: 0, deletedServiceSessions: 0, preservedCardSessions: 0 }) };
+  const results: Array<Record<string, unknown>> = [];
+  const totals = { deletedAttendance: 0, deletedServiceSessions: 0, preservedCardSessions: 0 };
+  for (const business of businesses) {
+    try {
+      const result = await deleteExpiredHistoryForBusiness(business.businessId);
+      results.push({ ...result, success: true });
+      totals.deletedAttendance += result.deletedAttendance;
+      totals.deletedServiceSessions += result.deletedServiceSessions;
+      totals.preservedCardSessions += result.preservedCardSessions;
+    } catch (error) {
+      // A tenant failure must not prevent retention from processing other tenants.
+      results.push({
+        businessId: business.businessId,
+        success: false,
+        error: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+  }
+  return {
+    processedBusinesses: businesses.length,
+    failedBusinesses: results.filter((result) => result.success === false).length,
+    results,
+    totals,
+  };
 }
