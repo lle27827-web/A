@@ -18,7 +18,6 @@ export function chunkRetentionMutations<T>(items: readonly T[], size = RETENTION
 export function retentionBatchOperationId(input: {
   action: string;
   rangeKey: string;
-  batchIndex: number;
   requestId?: string;
   mutations: readonly Pick<MutationDraft, "entityType" | "entityKey" | "action">[];
 }): string {
@@ -46,10 +45,9 @@ export async function commitRetentionMutationBatches(
   input: { action: string; rangeKey: string; requestId?: string },
 ): Promise<void> {
   const batches = chunkRetentionMutations(mutations);
-  for (const [batchIndex, batch] of batches.entries()) {
+  for (const batch of batches) {
     const operationId = retentionBatchOperationId({
       ...input,
-      batchIndex,
       mutations: batch,
     });
     await commitPartitionedMutations({
