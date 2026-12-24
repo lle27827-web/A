@@ -29,7 +29,6 @@ export function retentionBatchOperationId(input: {
     .update(JSON.stringify({
       action: input.action,
       rangeKey: input.rangeKey,
-      batchIndex: input.batchIndex,
       requestId,
       rows: input.mutations.map(({ entityType, entityKey, action }) => [entityType, entityKey, action]),
     }))
@@ -59,7 +58,6 @@ export async function commitRetentionMutationBatches(
       action: input.action,
       request: {
         rangeKey: input.rangeKey,
-        batchIndex,
         entities: batch.map(({ entityType, entityKey, action }) => [entityType, entityKey, action]),
       },
       expectedEventCount: batch.length,
