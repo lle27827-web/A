@@ -18,7 +18,6 @@ export function chunkRetentionMutations<T>(items: readonly T[], size = RETENTION
 export function retentionBatchOperationId(input: {
   action: string;
   rangeKey: string;
-  batchIndex: number;
   requestId?: string;
   mutations: readonly Pick<MutationDraft, "entityType" | "entityKey" | "action">[];
 }): string {
@@ -29,7 +28,6 @@ export function retentionBatchOperationId(input: {
     .update(JSON.stringify({
       action: input.action,
       rangeKey: input.rangeKey,
-      batchIndex: input.batchIndex,
       requestId,
       rows: input.mutations.map(({ entityType, entityKey, action }) => [entityType, entityKey, action]),
     }))
@@ -47,10 +45,9 @@ export async function commitRetentionMutationBatches(
   input: { action: string; rangeKey: string; requestId?: string },
 ): Promise<void> {
   const batches = chunkRetentionMutations(mutations);
-  for (const [batchIndex, batch] of batches.entries()) {
+  for (const batch of batches) {
     const operationId = retentionBatchOperationId({
       ...input,
-      batchIndex,
       mutations: batch,
     });
     await commitPartitionedMutations({
@@ -59,7 +56,6 @@ export async function commitRetentionMutationBatches(
       action: input.action,
       request: {
         rangeKey: input.rangeKey,
-        batchIndex,
         entities: batch.map(({ entityType, entityKey, action }) => [entityType, entityKey, action]),
       },
       expectedEventCount: batch.length,

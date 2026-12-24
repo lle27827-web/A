@@ -150,20 +150,33 @@ router.delete("/businesses/:id/members/:userId", requireOwner, async (req, res):
     return;
   }
   try {
+    const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "gỡ thành viên");
+    // Deactivate the registry membership first. If grant revocation in the
+    // data store fails, a retry can still resolve this inactive membership
+    // and finish removing the grant without leaving an active user half-removed.
     const member = await withBusinessRegistryClient(async (client) => {
-      const result = await client.query(
-        `SELECT lower(email) AS email FROM public.business_memberships
-         WHERE business_id = $1::uuid AND user_id = $2
-           AND active = true AND role = 'employee'`,
-        [businessId, targetUserId],
-      );
-      return result.rows[0] ? String(result.rows[0].email) : null;
+      await client.query("BEGIN");
+      try {
+        const result = await deactivateBusinessMemberWithClient(client, {
+          businessId,
+          ownerUserId: status.userId!,
+          targetUserId,
+        });
+        if (!result) {
+          await client.query("ROLLBACK");
+          return null;
+        }
+        await client.query("COMMIT");
+        return result.email;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      }
     });
     if (!member) {
-      res.status(404).json({ error: "Không tìm thấy nhân viên đang hoạt động trong cơ sở này." });
+      res.status(404).json({ error: "Không tìm thấy nhân viên thuộc cơ sở này." });
       return;
     }
-    const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "gỡ thành viên");
     if (isPartitionedStorageEnabled()) {
       const grant = await readPartitionedGrantByEmail<typeof managerGrantsTable.$inferSelect>(member, businessId);
       if (grant) {
@@ -181,29 +194,6 @@ router.delete("/businesses/:id/members/:userId", requireOwner, async (req, res):
         eq(managerGrantsTable.businessId, businessId),
         eq(managerGrantsTable.email, member),
       ));
-    }
-    const deactivated = await withBusinessRegistryClient(async (client) => {
-      await client.query("BEGIN");
-      try {
-        const result = await deactivateBusinessMemberWithClient(client, {
-          businessId,
-          ownerUserId: status.userId!,
-          targetUserId,
-        });
-        if (!result) {
-          await client.query("ROLLBACK");
-          return false;
-        }
-        await client.query("COMMIT");
-        return true;
-      } catch (error) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw error;
-      }
-    });
-    if (!deactivated) {
-      res.status(404).json({ error: "Thành viên đã rời hoặc không thuộc cơ sở này." });
-      return;
     }
     res.sendStatus(204);
   } catch (error) {

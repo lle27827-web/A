@@ -258,6 +258,16 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
+  // The employee name is a denormalized snapshot of the linked member.
+  // Never allow it to be edited independently of memberId.
+  if (parsed.data.employeeName !== undefined && !("memberId" in parsed.data)) {
+    res.status(400).json({ error: "Không thể sửa tên nhân viên riêng lẻ. Hãy chọn lại nhân viên." });
+    return;
+  }
+  if (parsed.data.employeeName !== undefined && parsed.data.memberId === null) {
+    res.status(400).json({ error: "Cần chọn nhân viên hợp lệ khi thay đổi tên nhân viên." });
+    return;
+  }
   const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
 
   const update: Partial<AttendanceWrite> = {};

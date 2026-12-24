@@ -31,6 +31,17 @@ test("attendance create, update, and delete return 400 when Idempotency-Key is m
     assert.equal(patch.status, 400);
     assert.match(((await patch.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);
 
+    const renameOnly = await fetch(`${base}/attendance/1`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "11111111-1111-4111-8111-111111111111",
+      },
+      body: JSON.stringify({ employeeName: "Tên không khớp nhân viên" }),
+    });
+    assert.equal(renameOnly.status, 400);
+    assert.match(((await renameOnly.json()) as { error: string }).error, /không thể sửa tên nhân viên riêng lẻ/i);
+
     const deletion = await fetch(`${base}/attendance/1`, { method: "DELETE" });
     assert.equal(deletion.status, 400);
     assert.match(((await deletion.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);

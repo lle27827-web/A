@@ -370,14 +370,31 @@ export async function deactivateBusinessMemberWithClient(
     [input.businessId, input.targetUserId, input.ownerUserId],
   );
   const row = member.rows[0];
-  if (!row) return null;
-  await client.query(
-    `INSERT INTO public.billing_audit_events
-      (id, actor_user_id, action, target_type, target_id, details)
-     VALUES ($1::uuid, $2, 'business.member.deactivate', 'business-member', $3, $4::jsonb)`,
-    [randomUUID(), input.ownerUserId, input.targetUserId, JSON.stringify({ businessId: input.businessId })],
+  if (row) {
+    await client.query(
+      `INSERT INTO public.billing_audit_events
+        (id, actor_user_id, action, target_type, target_id, details)
+       VALUES ($1::uuid, $2, 'business.member.deactivate', 'business-member', $3, $4::jsonb)`,
+      [randomUUID(), input.ownerUserId, input.targetUserId, JSON.stringify({ businessId: input.businessId })],
+    );
+    return { email: String(row.email) };
+  }
+
+  // A previous request may have deactivated the membership but failed while
+  // revoking the manager grant in another database. Return the inactive
+  // membership's email so a retry can finish that second step safely.
+  const existing = await client.query(
+    `SELECT lower(m.email) AS email
+     FROM public.business_memberships m
+     JOIN public.businesses b ON b.id = m.business_id
+     WHERE m.business_id = $1::uuid AND m.user_id = $2
+       AND b.owner_user_id = $3 AND b.active = true
+       AND m.active = false AND m.role = 'employee'
+     LIMIT 1`,
+    [input.businessId, input.targetUserId, input.ownerUserId],
   );
-  return { email: String(row.email) };
+  const existingRow = existing.rows[0];
+  return existingRow ? { email: String(existingRow.email) } : null;
 }
 
 export async function transferBusinessOwnershipWithClient(
