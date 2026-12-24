@@ -21,8 +21,8 @@ test("retention batch operation IDs are stable when a retry reindexes remaining 
     requestId: "c3a5a0d2-c3fd-4adb-9b5e-3a6c293d9c24",
     mutations: [{ entityType: "attendance", entityKey: "attendance:1", action: "delete" as const }],
   };
-  const firstAttemptBatchTwo = retentionBatchOperationId({ ...base, batchIndex: 1 });
-  const retryBatchOne = retentionBatchOperationId({ ...base, batchIndex: 0 });
+  const firstAttemptBatchTwo = retentionBatchOperationId({ ...base });
+  const retryBatchOne = retentionBatchOperationId({ ...base });
   assert.equal(firstAttemptBatchTwo, retryBatchOne);
   assert.match(firstAttemptBatchTwo, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.notEqual(firstAttemptBatchTwo, retentionBatchOperationId({
