@@ -130,3 +130,49 @@ test("ordinary identity only receives businesses with its active membership", as
   assert.match(calls[0]!.text, /m\.user_id = \$1/);
   assert.deepEqual(calls[0]!.values, ["employee-1"]);
 });
+
+test("member deactivation retry returns the inactive member email without duplicating audit", async () => {
+  const calls: Array<{ text: string; values: unknown[] }> = [];
+  const client = {
+    async query(text: string, values: unknown[] = []) {
+      calls.push({ text, values });
+      if (calls.length === 1) return { rows: [] };
+      if (calls.length === 2) return { rows: [{ email: "employee@example.com" }] };
+      throw new Error("Unexpected query");
+    },
+  };
+
+  const { deactivateBusinessMemberWithClient } = await import("./business-tenancy");
+  const member = await deactivateBusinessMemberWithClient(client, {
+    businessId: "tenant-a",
+    ownerUserId: "owner-a",
+    targetUserId: "employee-a",
+  });
+
+  assert.deepEqual(member, { email: "employee@example.com" });
+  assert.match(calls[0]!.text, /SET active = false/);
+  assert.match(calls[1]!.text, /m\.active = false AND m\.role = 'employee'/);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1]!.values, ["tenant-a", "employee-a", "owner-a"]);
+});
+
+test("first member deactivation writes one audit event and returns normalized email", async () => {
+  const calls: Array<{ text: string; values: unknown[] }> = [];
+  const client = {
+    async query(text: string, values: unknown[] = []) {
+      calls.push({ text, values });
+      return calls.length === 1 ? { rows: [{ email: "EMPLOYEE@example.com" }] } : { rows: [] };
+    },
+  };
+
+  const { deactivateBusinessMemberWithClient } = await import("./business-tenancy");
+  const member = await deactivateBusinessMemberWithClient(client, {
+    businessId: "tenant-a",
+    ownerUserId: "owner-a",
+    targetUserId: "employee-a",
+  });
+
+  assert.deepEqual(member, { email: "EMPLOYEE@example.com" });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1]!.text, /business\.member\.deactivate/);
+});
