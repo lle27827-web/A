@@ -1,0 +1,55 @@
+name: Gemini independent review
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Nhiệm vụ do GPT điều phối cho Gemini"
+        required: true
+        type: string
+      model:
+        description: "Gemini model ID"
+        required: false
+        default: "gemini-3.8-flash"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+
+      - name: Fetch main for comparison
+        run: git fetch --no-tags origin main:refs/remotes/origin/main
+
+      - name: Ask Gemini to review the changes
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TASK: ${{ inputs.task }}
+          GEMINI_MODEL: ${{ inputs.model }}
+        run: node scripts/gemini-review.mjs
+
+      - name: Upload Gemini report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gemini-review
+          path: gemini-review.md
+          if-no-files-found: error
+          retention-days: 14
