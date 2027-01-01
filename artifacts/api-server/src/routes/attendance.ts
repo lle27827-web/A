@@ -26,7 +26,8 @@ import {
 import { noPermissions } from "../lib/facility-permissions";
 import { currentFacilityBusinessId, type OwnerAuthStatus } from "../lib/owner-auth";
 import { commitPartitionedMutations, deleteMutation, operationIdFromRequest, upsertMutation } from "../lib/partitioned-mutations";
-import { escapeLikePattern, idempotentTransaction, MassageError } from "../lib/massage";
+import { escapeLikePattern, idempotentTransaction } from "../lib/massage";
+import { MassageError } from "../lib/massage-common";
 import { massageHandler } from "./massage-errors";
 import { isActiveAttendanceMember, isEditableAttendanceDate } from "../lib/attendance-policy";
 
