@@ -56,5 +56,10 @@ jobs:
           DATABASE_FAILOVER_COORDINATOR_BACKEND: database_url
         run: pnpm test:ci
 
+      - name: Run isolated tenant-retention integration test
+        env:
+          RETENTION_TEST_DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
+        run: pnpm --filter @workspace/api-server run test:retention-integration
+
       - name: Run type checks and production builds
         run: pnpm build

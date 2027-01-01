@@ -20,16 +20,29 @@ test("attendance create, update, and delete return 400 when Idempotency-Key is m
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ memberId: 1, employeeName: "Test", workDate: today, status: "present" }),
     });
-    assert.equal(post.status, 400);
-    assert.match(((await post.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);
+    const postBody = (await post.json()) as { error: string };
+    assert.equal(post.status, 400, `POST /attendance returned ${post.status}: ${JSON.stringify(postBody)}`);
+    assert.match(postBody.error, /Thiếu mã chống ghi trùng/);
 
     const patch = await fetch(`${base}/attendance/1`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ note: "test" }),
     });
-    assert.equal(patch.status, 400);
-    assert.match(((await patch.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);
+    const patchBody = (await patch.json()) as { error: string };
+    assert.equal(patch.status, 400, `PATCH /attendance/1 returned ${patch.status}: ${JSON.stringify(patchBody)}`);
+    assert.match(patchBody.error, /Thiếu mã chống ghi trùng/);
+
+    const renameOnly = await fetch(`${base}/attendance/1`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": "11111111-1111-4111-8111-111111111111",
+      },
+      body: JSON.stringify({ employeeName: "Tên không khớp nhân viên" }),
+    });
+    assert.equal(renameOnly.status, 400);
+    assert.match(((await renameOnly.json()) as { error: string }).error, /không thể sửa tên nhân viên riêng lẻ/i);
 
     const deletion = await fetch(`${base}/attendance/1`, { method: "DELETE" });
     assert.equal(deletion.status, 400);

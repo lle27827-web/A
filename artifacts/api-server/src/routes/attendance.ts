@@ -13,6 +13,7 @@ import {
   UpdateAttendanceResponse,
 } from "@workspace/api-zod";
 import { isWithinRetention, retentionCutoffDate } from "../lib/retention-window";
+import { getBusinessRetentionTimeZone } from "../lib/retention";
 import {
   db,
   attendanceTable,
@@ -25,11 +26,23 @@ import {
 import { noPermissions } from "../lib/facility-permissions";
 import { currentFacilityBusinessId, type OwnerAuthStatus } from "../lib/owner-auth";
 import { commitPartitionedMutations, deleteMutation, operationIdFromRequest, upsertMutation } from "../lib/partitioned-mutations";
-import { escapeLikePattern, idempotentTransaction, MassageError } from "../lib/massage";
+import { escapeLikePattern, idempotentTransaction } from "../lib/massage";
+import { MassageError } from "../lib/massage-common";
 import { massageHandler } from "./massage-errors";
 import { isActiveAttendanceMember, isEditableAttendanceDate } from "../lib/attendance-policy";
 
 const router: IRouter = Router();
+
+function attendanceOperationId(req: import("express").Request, res: import("express").Response, label: string): string | null {
+  // Read the normalized Node header directly. This also works in lightweight
+  // Express test harnesses that do not decorate the request with req.get().
+  const value = req.headers["idempotency-key"];
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    res.status(400).json({ error: `Thiếu mã chống ghi trùng cho ${label}. Hãy tải lại trang và thử lại.` });
+    return null;
+  }
+  return operationIdFromRequest(value, label);
+}
 
 type AttendanceWrite = {
   businessId: string;
@@ -62,11 +75,12 @@ router.get("/attendance", async (req, res): Promise<void> => {
   const businessId = currentFacilityBusinessId(res);
   const permissions = auth?.permissions ?? noPermissions();
   filters.push(eq(attendanceTable.businessId, businessId));
-  const cutoff = retentionCutoffDate();
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  const cutoff = retentionCutoffDate(new Date(), timeZone);
   filters.push(gte(attendanceTable.workDate, cutoff));
   if (!permissions.allEmployees) filters.push(inArray(attendanceTable.memberId, permissions.employeeIds));
   if (query.data.date) {
-    if (!isWithinRetention(query.data.date)) {
+    if (!isWithinRetention(query.data.date, new Date(), timeZone)) {
       res.status(400).json({ error: "Chỉ xem lịch sử chấm công trong 5 năm gần nhất." });
       return;
     }
@@ -122,12 +136,13 @@ router.get("/attendance/summary", async (req, res): Promise<void> => {
   }
 
   const workDate = query.data.date;
-  if (!isWithinRetention(workDate)) {
+  const auth = res.locals.facilityAuth as OwnerAuthStatus | undefined;
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (!isWithinRetention(workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Chỉ xem lịch sử chấm công trong 5 năm gần nhất." });
     return;
   }
-  const auth = res.locals.facilityAuth as OwnerAuthStatus | undefined;
-  const businessId = currentFacilityBusinessId(res);
   const permissions = auth?.permissions ?? noPermissions();
   let row: { total: number; present: number; late: number; absent: number; leave: number; checkedIn: number; checkedOut: number };
   if (isPartitionedStorageEnabled()) {
@@ -178,14 +193,17 @@ router.post("/attendance", massageHandler(async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (!isEditableAttendanceDate(parsed.data.workDate)) {
+  const operationId = attendanceOperationId(req, res, "chấm công");
+  if (!operationId) return;
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (!isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "chấm công");
 
   const values: AttendanceWrite = {
-    businessId: currentFacilityBusinessId(res),
+    businessId,
     memberId: parsed.data.memberId,
     employeeName: parsed.data.employeeName,
     workDate: parsed.data.workDate,
@@ -254,12 +272,24 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     });
     return;
   }
-  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate)) {
+  const operationId = attendanceOperationId(req, res, "sửa chấm công");
+  if (!operationId) return;
+  // The employee name is a denormalized snapshot of the linked member.
+  // Reject an invalid standalone rename before accessing tenant context or storage.
+  if (parsed.data.employeeName !== undefined && !("memberId" in parsed.data)) {
+    res.status(400).json({ error: "Không thể sửa tên nhân viên riêng lẻ. Hãy chọn lại nhân viên." });
+    return;
+  }
+  if (parsed.data.employeeName !== undefined && parsed.data.memberId === null) {
+    res.status(400).json({ error: "Cần chọn nhân viên hợp lệ khi thay đổi tên nhân viên." });
+    return;
+  }
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
-
   const update: Partial<AttendanceWrite> = {};
   if (parsed.data.employeeName !== undefined) update.employeeName = parsed.data.employeeName;
   if ("memberId" in parsed.data) {
@@ -298,7 +328,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
       res.status(404).json({ error: "Không tìm thấy bản ghi chấm công." });
       return;
     }
-    if (!isEditableAttendanceDate(old.workDate)) {
+    if (!isEditableAttendanceDate(old.workDate, new Date(), timeZone)) {
       res.status(400).json({ error: "Chỉ sửa chấm công trong 5 năm gần nhất." });
       return;
     }
@@ -326,7 +356,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
       .set(update)
       .where(and(eq(attendanceTable.id, params.data.id),
         eq(attendanceTable.businessId, currentFacilityBusinessId(res)),
-        gte(attendanceTable.workDate, retentionCutoffDate()),
+        gte(attendanceTable.workDate, retentionCutoffDate(new Date(), timeZone)),
         res.locals.facilityAuth?.permissions.allEmployees ? undefined
           : inArray(attendanceTable.memberId, res.locals.facilityAuth?.permissions.employeeIds ?? [])))
       .returning())[0],
@@ -346,7 +376,8 @@ router.delete("/attendance/:id", massageHandler(async (req, res): Promise<void> 
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "xóa chấm công");
+  const operationId = attendanceOperationId(req, res, "xóa chấm công");
+  if (!operationId) return;
 
   if (isPartitionedStorageEnabled()) {
     const businessId = currentFacilityBusinessId(res);

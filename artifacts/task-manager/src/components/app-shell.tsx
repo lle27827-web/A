@@ -25,6 +25,7 @@ import {
   type PrintPreferences,
 } from '@/lib/printing';
 import { primeSaveChime } from '@/lib/save-chime';
+import { useLanguage } from '@/lib/language';
 
 export const NO_PERMISSIONS: FacilityPermissions = {
   allEmployees: false, employeeIds: [], compareAllEmployees: false, compareEmployeeIds: [],
@@ -119,6 +120,7 @@ export function AppShell({
   onRefreshStatus: () => Promise<AuthStatus | undefined>;
   onRoleSelected: (role: BusinessRolePreference) => void;
 }) {
+  const { t } = useLanguage();
   const [location, navigate] = useLocation();
   const [desktopLayout, setDesktopLayout] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches,
@@ -360,7 +362,7 @@ export function AppShell({
   return (
     <Ctx.Provider value={ctx}>
       <div className={desktopRevenueLayout ? `app desktop-revenue-layout${desktopHomeLayout ? ' desktop-home-layout' : ''}` : 'app'}>
-        <a className="skip-link" href="#main" data-testid="link-skip-main">Bỏ qua đến nội dung chính</a>
+        <a className="skip-link" href="#main" data-testid="link-skip-main">{t('skipMain')}</a>
         <header className="topbar">
           <div className="topbar-inner">
             <Link href={homeHref} onClick={() => setQuery('')} className="brand" data-testid="link-home">
@@ -368,11 +370,11 @@ export function AppShell({
             </Link>
             <form role="search" className="search" onSubmit={(event) => event.preventDefault()}>
               <Search size={16} aria-hidden="true" />
-              <label htmlFor="global-search" className="sr-only">Tìm kiếm</label>
+              <label htmlFor="global-search" className="sr-only">{t('search')}</label>
               <input id="global-search" type="search" value={query}
                 onChange={(event) => setQuery(event.target.value)} autoComplete="off"
                 data-testid="input-global-search"
-                placeholder={historyMonth ? 'Tìm nhân viên, ca dịch vụ trong tháng...' : employeeMode ? 'Tìm khách, dịch vụ trong tháng...' : permissions.viewCards && canViewEmployees ? 'Tìm nhân viên, khách, số điện thoại, dịch vụ...' : permissions.viewCards ? 'Tìm khách, số điện thoại...' : 'Tìm nhân viên, khách, dịch vụ...'} />
+                placeholder={t('search')} />
               {query && <button type="button" className="icon-btn" onClick={() => setQuery('')}
                 aria-label="Xóa tìm kiếm" data-testid="button-clear-search"><X size={15} /></button>}
             </form>
@@ -383,10 +385,10 @@ export function AppShell({
                 data-testid={isOwner ? 'status-owner-role' : 'status-manager-role'}
                 aria-label={isOwner ? 'Chủ sở hữu' : 'Quản lý được cấp quyền'}
               >
-                {isOwner ? 'Chủ sở hữu' : 'Quản lý'}
+                {isOwner ? t('owner') : t('manager')}
               </span>
               <div className="account-business-actions">
-                <button type="button" className="link-soft as-button" onClick={onSignOut} data-testid="button-sign-out">Đăng xuất</button>
+                <button type="button" className="link-soft as-button" onClick={onSignOut} data-testid="button-sign-out">{t('signOut')}</button>
                 <ViewSettings prefs={prefs} members={members}
                   open={settingsOpen} onOpenChange={setSettingsOpen} onApply={applyView}
                   isOwner={isOwner} isPlatformAdmin={isPlatformAdmin} permissions={permissions}
@@ -411,46 +413,46 @@ export function AppShell({
           </div>
         </header>
         {desktopRevenueLayout && (
-          <aside className="desktop-revenue-panel" aria-label="Doanh thu cơ sở">
+          <aside className="desktop-revenue-panel" aria-label={t('servicesPricing')}>
             {desktopLeftPanel}
           </aside>
         )}
         <aside className="desktop-rail" aria-label="Điều hướng chính">
           <nav className="desktop-rail-nav">
             <Link href={homeHref} onClick={() => setQuery('')} className="desktop-nav-link" aria-current={location === '/' || location === '/attendance' ? 'page' : undefined} data-testid="desktop-link-home">
-              <Home size={17} aria-hidden="true" /><span>Trang chính</span>
+              <Home size={17} aria-hidden="true" /><span>{t('home')}</span>
             </Link>
             {canViewEmployees && <Link href={withHistory('/employees')} className="desktop-nav-link" aria-current={employeeRoute ? 'page' : undefined} data-testid="desktop-link-employees">
-              <Users size={17} aria-hidden="true" /><span>Quản lý nhân viên</span>
+              <Users size={17} aria-hidden="true" /><span>{t('manageEmployees')}</span>
             </Link>}
             {permissions.viewCards && <Link href="/cards" className="desktop-nav-link" aria-current={location.startsWith('/cards') ? 'page' : undefined} data-testid="desktop-link-cards">
-              <CreditCard size={17} aria-hidden="true" /><span>Quản lý thẻ</span>
+              <CreditCard size={17} aria-hidden="true" /><span>{t('manageCards')}</span>
             </Link>}
             {(permissions.viewAppointments || permissions.editAppointments) && <Link href="/appointments" className="desktop-nav-link" aria-current={location === '/appointments' ? 'page' : undefined} data-testid="desktop-link-appointments">
-              <CalendarDays size={17} aria-hidden="true" /><span>Lịch hẹn và trạng thái</span>
+              <CalendarDays size={17} aria-hidden="true" /><span>{t('appointments')}</span>
             </Link>}
             {permissions.editServices && <Link href="/services" className="desktop-nav-link" aria-current={location === '/services' ? 'page' : undefined} data-testid="desktop-link-services">
-              <Sparkles size={17} aria-hidden="true" /><span>Dịch vụ &amp; giá</span>
+              <Sparkles size={17} aria-hidden="true" /><span>{t('servicesPricing')}</span>
             </Link>}
           </nav>
           <div className="desktop-rail-bottom">
             <Link href="/personal" className="desktop-nav-link personal-nav-link" aria-current={location === '/personal' ? 'page' : undefined} data-testid="desktop-link-personal">
-              <BookHeart size={17} aria-hidden="true" /><span>Chấm công cá nhân</span>
+              <BookHeart size={17} aria-hidden="true" /><span>{t('personalAttendance')}</span>
             </Link>
           </div>
         </aside>
-        <main className="main" id="main" aria-label="Nội dung chính" tabIndex={-1}>
+        <main className="main" id="main" aria-label={t('mainContent')} tabIndex={-1}>
           {authStatusMessage && <div className="banner danger" role="status">{authStatusMessage}</div>}
           {historyMonth && employeeRoute && (
             <div className="banner soft history-banner" role="status" data-testid="status-history-mode">
               <History size={15} aria-hidden="true" />
-              <span><strong>Lịch sử {formatMonth(historyMonth).toLowerCase()}</strong> · chỉ xem.</span>
+              <span><strong>{t('history')} {formatMonth(historyMonth).toLowerCase()}</strong> · {t('readOnly')}.</span>
               <label className="history-month">
                 <span className="sr-only">Chọn tháng lịch sử</span>
                 <input type="month" value={historyMonth} max={resolved.currentMonth} data-testid="input-history-month"
                   onChange={(e) => { const v = e.target.value; if (!v) return; navigate(v >= resolved.currentMonth ? location : `${location}?month=${v}`); }} />
               </label>
-              <Link href={location} className="link-strong" data-testid="link-exit-history">Về dữ liệu hiện tại</Link>
+              <Link href={location} className="link-strong" data-testid="link-exit-history">{t('currentData')}</Link>
             </div>
           )}
           {showResults && <SearchResults />}

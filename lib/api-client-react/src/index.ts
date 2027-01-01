@@ -6,6 +6,7 @@ export {
   setBaseUrl,
   setAuthTokenGetter,
   setBusinessIdGetter,
+  customFetch,
 } from "./custom-fetch";
 export type { AuthTokenGetter } from "./custom-fetch";
 export {

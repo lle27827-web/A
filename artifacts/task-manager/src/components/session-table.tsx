@@ -1,7 +1,7 @@
 import type { ServiceSession } from '@workspace/api-client-react';
 import { Pencil, Trash2, UserX } from 'lucide-react';
 import { Link } from 'wouter';
-import { formatShortDate } from '@/lib/attendance';
+import { formatRecordedAt, formatShortDate } from '@/lib/attendance';
 import { formatMinutes, formatVnd, paymentMethodLabel } from '@/lib/massage';
 
 export function SessionTable({ sessions, caption, canEdit, showDate, showTime, showEmployee, linkCards, visibleActions, cardHistory, busy, canEditRow, onEdit, onDelete, testId }: {
@@ -32,9 +32,7 @@ export function SessionTable({ sessions, caption, canEdit, showDate, showTime, s
               <tr key={s.id} data-testid={`row-session-${s.id}`}>
                 {showDate && <td className="mono nowrap"><time dateTime={s.workDate}>{formatShortDate(s.workDate)}</time>
                   {showTime && (() => {
-                    const recordedAt = new Date(s.createdAt);
-                    const hm = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(recordedAt);
-                    const full = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'long', timeStyle: 'short' }).format(recordedAt);
+                    const { hm, full } = formatRecordedAt(s.createdAt);
                     return <span className="muted"><br /><time dateTime={s.createdAt} aria-label={`Giờ ghi ca: ${full}`} title={`Giờ ghi ca: ${full}`}>Ghi {hm}</time></span>;
                   })()}
                 </td>}

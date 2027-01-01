@@ -26,7 +26,7 @@ test("retention date range includes both boundary days", () => {
   assert.equal(isWithinRetentionDateRange("2026-10-16", range), false);
 });
 
-test("partitioned history deletion archives card use before tombstoning selected rows", () => {
+test("legacy partitioned deletion helper never deletes card-linked sessions", () => {
   const range = { fromDate: "2026-10-11", toDate: "2026-10-15" };
   const baseSession = {
     businessId: "11111111-1111-4111-8111-111111111111",
@@ -46,17 +46,14 @@ test("partitioned history deletion archives card use before tombstoning selected
     createdAt: new Date("2026-10-12T03:00:00.000Z"),
   };
   const result = buildPartitionedHistoryDeleteMutations(
-    [
-      { id: 1, workDate: "2026-10-11" },
-      { id: 2, workDate: "2026-10-20" },
-    ],
+    [{ id: 1, workDate: "2026-10-11" }, { id: 2, workDate: "2026-10-20" }],
     [
       { ...baseSession, id: 10, cardId: 21 },
       { ...baseSession, id: 11, cardId: null },
       { ...baseSession, id: 12, cardId: 22, workDate: "2026-10-20" },
       { ...baseSession, id: 13, cardId: 23 },
     ],
-    [{ sourceSessionId: 13 }],
+    [],
     range,
   );
 
@@ -66,18 +63,10 @@ test("partitioned history deletion archives card use before tombstoning selected
       deletedServiceSessions: result.deletedServiceSessions,
       archivedCardUses: result.archivedCardUses,
     },
-    { deletedAttendance: 1, deletedServiceSessions: 3, archivedCardUses: 1 },
+    { deletedAttendance: 1, deletedServiceSessions: 1, archivedCardUses: 0 },
   );
   assert.deepEqual(result.mutations.map(({ entityType, action }) => [entityType, action]), [
-    ["card_usage_history", "upsert"],
-    ["service_sessions", "delete"],
-    ["service_sessions", "delete"],
     ["service_sessions", "delete"],
     ["attendance", "delete"],
   ]);
-  assert.deepEqual(result.mutations[0]?.payload, {
-    sourceSessionId: 10,
-    cardId: 21,
-    ...baseSession,
-  });
 });

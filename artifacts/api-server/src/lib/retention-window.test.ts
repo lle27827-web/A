@@ -16,3 +16,9 @@ test("cutoff date is retained inclusively", () => {
   assert.equal(isWithinRetention("2021-10-17", now), false);
   assert.equal(isWithinRetention("2021-10-18", now), true);
 });
+
+test("retention cutoff is calculated using each business timezone", () => {
+  const now = new Date("2026-10-17T17:30:00.000Z");
+  assert.equal(retentionCutoffDate(now, "Asia/Ho_Chi_Minh"), "2021-10-18");
+  assert.equal(retentionCutoffDate(now, "America/Los_Angeles"), "2021-10-17");
+});
