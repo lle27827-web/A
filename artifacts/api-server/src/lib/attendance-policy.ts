@@ -8,5 +8,5 @@ export function isActiveAttendanceMember<T extends { deletedAt: Date | null }>(
 }
 
 export function isEditableAttendanceDate(workDate: string, now = new Date(), timeZone = "Asia/Ho_Chi_Minh"): boolean {
-  return isWithinRetention(workDate, now, timeZone) && isWorkDateWithinFutureLimit(workDate, now, timeZone);
+  return isWithinRetention(workDate, now, timeZone) && isWorkDateWithinFutureLimit(workDate, now, undefined, timeZone);
 }
