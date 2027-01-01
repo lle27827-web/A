@@ -181,13 +181,13 @@ router.post("/attendance", massageHandler(async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "chấm công");
   const businessId = currentFacilityBusinessId(res);
   const timeZone = await getBusinessRetentionTimeZone(businessId);
   if (!isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "chấm công");
 
   const values: AttendanceWrite = {
     businessId,
@@ -259,6 +259,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     });
     return;
   }
+  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
   const businessId = currentFacilityBusinessId(res);
   const timeZone = await getBusinessRetentionTimeZone(businessId);
   if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
@@ -275,8 +276,6 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     res.status(400).json({ error: "Cần chọn nhân viên hợp lệ khi thay đổi tên nhân viên." });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
-
   const update: Partial<AttendanceWrite> = {};
   if (parsed.data.employeeName !== undefined) update.employeeName = parsed.data.employeeName;
   if ("memberId" in parsed.data) {
