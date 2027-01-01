@@ -1,7 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { PartitionStorageError } from "@workspace/db";
-import { MassageError } from "../lib/massage";
+import { MassageError } from "../lib/massage-common";
 
 export function parseInput<T>(schema: {
   safeParse(value: unknown): { success: true; data: T } | { success: false; error: unknown };
@@ -204,7 +204,7 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
           : "MASSAGE_VALIDATION_ERROR";
         const requestId = massageRequestId(req);
         if (error.status >= 500) {
-          req.log.error({
+          req.log?.error({
             requestId,
             status: error.status,
             errorCode,
