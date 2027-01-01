@@ -29,8 +29,9 @@ test("attendance create, update, and delete return 400 when Idempotency-Key is m
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ note: "test" }),
     });
-    assert.equal(patch.status, 400);
-    assert.match(((await patch.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);
+    const patchBody = (await patch.json()) as { error: string };
+    assert.equal(patch.status, 400, `PATCH /attendance/1 returned ${patch.status}: ${JSON.stringify(patchBody)}`);
+    assert.match(patchBody.error, /Thiếu mã chống ghi trùng/);
 
     const renameOnly = await fetch(`${base}/attendance/1`, {
       method: "PATCH",
