@@ -274,9 +274,8 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
   }
   const operationId = attendanceOperationId(req, res, "sửa chấm công");
   if (!operationId) return;
-  const businessId = currentFacilityBusinessId(res);
   // The employee name is a denormalized snapshot of the linked member.
-  // Never allow it to be edited independently of memberId.
+  // Reject an invalid standalone rename before accessing tenant context or storage.
   if (parsed.data.employeeName !== undefined && !("memberId" in parsed.data)) {
     res.status(400).json({ error: "Không thể sửa tên nhân viên riêng lẻ. Hãy chọn lại nhân viên." });
     return;
@@ -285,6 +284,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     res.status(400).json({ error: "Cần chọn nhân viên hợp lệ khi thay đổi tên nhân viên." });
     return;
   }
+  const businessId = currentFacilityBusinessId(res);
   const timeZone = await getBusinessRetentionTimeZone(businessId);
   if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
