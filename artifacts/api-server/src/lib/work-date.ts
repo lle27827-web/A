@@ -4,6 +4,7 @@ export function isWorkDateWithinFutureLimit(
   workDate: string,
   now = new Date(),
   maxFutureDays = MAX_FUTURE_WORK_DATE_DAYS,
+  timeZone = "Asia/Ho_Chi_Minh",
 ): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate) || !Number.isSafeInteger(maxFutureDays) || maxFutureDays < 0) {
     return false;
@@ -12,7 +13,7 @@ export function isWorkDateWithinFutureLimit(
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== workDate) return false;
 
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
