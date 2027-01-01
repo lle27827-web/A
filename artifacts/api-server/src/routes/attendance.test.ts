@@ -20,9 +20,9 @@ test("attendance create, update, and delete return 400 when Idempotency-Key is m
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ memberId: 1, employeeName: "Test", workDate: today, status: "present" }),
     });
-    const postBody = await post.text();
-    assert.equal(post.status, 400, `POST /attendance returned ${post.status}: ${postBody}`);
-    assert.match(((await post.json()) as { error: string }).error, /Thiếu mã chống ghi trùng/);
+    const postBody = (await post.json()) as { error: string };
+    assert.equal(post.status, 400, `POST /attendance returned ${post.status}: ${JSON.stringify(postBody)}`);
+    assert.match(postBody.error, /Thiếu mã chống ghi trùng/);
 
     const patch = await fetch(`${base}/attendance/1`, {
       method: "PATCH",
