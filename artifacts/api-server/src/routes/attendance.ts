@@ -33,6 +33,15 @@ import { isActiveAttendanceMember, isEditableAttendanceDate } from "../lib/atten
 
 const router: IRouter = Router();
 
+function attendanceOperationId(req: Parameters<typeof operationIdFromRequest>[0] extends never ? never : import("express").Request, res: import("express").Response, label: string): string | null {
+  const value = req.get("Idempotency-Key");
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    res.status(400).json({ error: `Thiếu mã chống ghi trùng cho ${label}. Hãy tải lại trang và thử lại.` });
+    return null;
+  }
+  return operationIdFromRequest(value, label);
+}
+
 type AttendanceWrite = {
   businessId: string;
   memberId: number | null;
@@ -182,7 +191,8 @@ router.post("/attendance", massageHandler(async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "chấm công");
+  const operationId = attendanceOperationId(req, res, "chấm công");
+  if (!operationId) return;
   const businessId = currentFacilityBusinessId(res);
   const timeZone = await getBusinessRetentionTimeZone(businessId);
   if (!isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
@@ -260,7 +270,8 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
+  const operationId = attendanceOperationId(req, res, "sửa chấm công");
+  if (!operationId) return;
   const businessId = currentFacilityBusinessId(res);
   // The employee name is a denormalized snapshot of the linked member.
   // Never allow it to be edited independently of memberId.
@@ -363,7 +374,8 @@ router.delete("/attendance/:id", massageHandler(async (req, res): Promise<void> 
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "xóa chấm công");
+  const operationId = attendanceOperationId(req, res, "xóa chấm công");
+  if (!operationId) return;
 
   if (isPartitionedStorageEnabled()) {
     const businessId = currentFacilityBusinessId(res);
