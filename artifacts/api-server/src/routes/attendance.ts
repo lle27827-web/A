@@ -13,6 +13,7 @@ import {
   UpdateAttendanceResponse,
 } from "@workspace/api-zod";
 import { isWithinRetention, retentionCutoffDate } from "../lib/retention-window";
+import { getBusinessRetentionTimeZone } from "../lib/retention";
 import {
   db,
   attendanceTable,
@@ -62,11 +63,12 @@ router.get("/attendance", async (req, res): Promise<void> => {
   const businessId = currentFacilityBusinessId(res);
   const permissions = auth?.permissions ?? noPermissions();
   filters.push(eq(attendanceTable.businessId, businessId));
-  const cutoff = retentionCutoffDate();
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  const cutoff = retentionCutoffDate(new Date(), timeZone);
   filters.push(gte(attendanceTable.workDate, cutoff));
   if (!permissions.allEmployees) filters.push(inArray(attendanceTable.memberId, permissions.employeeIds));
   if (query.data.date) {
-    if (!isWithinRetention(query.data.date)) {
+    if (!isWithinRetention(query.data.date, new Date(), timeZone)) {
       res.status(400).json({ error: "Chỉ xem lịch sử chấm công trong 5 năm gần nhất." });
       return;
     }
@@ -122,12 +124,13 @@ router.get("/attendance/summary", async (req, res): Promise<void> => {
   }
 
   const workDate = query.data.date;
-  if (!isWithinRetention(workDate)) {
+  const auth = res.locals.facilityAuth as OwnerAuthStatus | undefined;
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (!isWithinRetention(workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Chỉ xem lịch sử chấm công trong 5 năm gần nhất." });
     return;
   }
-  const auth = res.locals.facilityAuth as OwnerAuthStatus | undefined;
-  const businessId = currentFacilityBusinessId(res);
   const permissions = auth?.permissions ?? noPermissions();
   let row: { total: number; present: number; late: number; absent: number; leave: number; checkedIn: number; checkedOut: number };
   if (isPartitionedStorageEnabled()) {
@@ -178,14 +181,16 @@ router.post("/attendance", massageHandler(async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (!isEditableAttendanceDate(parsed.data.workDate)) {
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (!isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
   const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "chấm công");
 
   const values: AttendanceWrite = {
-    businessId: currentFacilityBusinessId(res),
+    businessId,
     memberId: parsed.data.memberId,
     employeeName: parsed.data.employeeName,
     workDate: parsed.data.workDate,
@@ -254,7 +259,9 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
     });
     return;
   }
-  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate)) {
+  const businessId = currentFacilityBusinessId(res);
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
     res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
@@ -308,7 +315,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
       res.status(404).json({ error: "Không tìm thấy bản ghi chấm công." });
       return;
     }
-    if (!isEditableAttendanceDate(old.workDate)) {
+    if (!isEditableAttendanceDate(old.workDate, new Date(), timeZone)) {
       res.status(400).json({ error: "Chỉ sửa chấm công trong 5 năm gần nhất." });
       return;
     }
@@ -336,7 +343,7 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
       .set(update)
       .where(and(eq(attendanceTable.id, params.data.id),
         eq(attendanceTable.businessId, currentFacilityBusinessId(res)),
-        gte(attendanceTable.workDate, retentionCutoffDate()),
+        gte(attendanceTable.workDate, retentionCutoffDate(new Date(), timeZone)),
         res.locals.facilityAuth?.permissions.allEmployees ? undefined
           : inArray(attendanceTable.memberId, res.locals.facilityAuth?.permissions.employeeIds ?? [])))
       .returning())[0],
