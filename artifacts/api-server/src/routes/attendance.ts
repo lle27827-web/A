@@ -33,8 +33,10 @@ import { isActiveAttendanceMember, isEditableAttendanceDate } from "../lib/atten
 
 const router: IRouter = Router();
 
-function attendanceOperationId(req: Parameters<typeof operationIdFromRequest>[0] extends never ? never : import("express").Request, res: import("express").Response, label: string): string | null {
-  const value = req.get("Idempotency-Key");
+function attendanceOperationId(req: import("express").Request, res: import("express").Response, label: string): string | null {
+  // Read the normalized Node header directly. This also works in lightweight
+  // Express test harnesses that do not decorate the request with req.get().
+  const value = req.headers["idempotency-key"];
   if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
     res.status(400).json({ error: `Thiếu mã chống ghi trùng cho ${label}. Hãy tải lại trang và thử lại.` });
     return null;
