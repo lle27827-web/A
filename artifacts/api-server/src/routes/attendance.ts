@@ -261,11 +261,6 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
   }
   const operationId = operationIdFromRequest(req.get("Idempotency-Key"), "sửa chấm công");
   const businessId = currentFacilityBusinessId(res);
-  const timeZone = await getBusinessRetentionTimeZone(businessId);
-  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
-    res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
-    return;
-  }
   // The employee name is a denormalized snapshot of the linked member.
   // Never allow it to be edited independently of memberId.
   if (parsed.data.employeeName !== undefined && !("memberId" in parsed.data)) {
@@ -274,6 +269,11 @@ router.patch("/attendance/:id", massageHandler(async (req, res): Promise<void> =
   }
   if (parsed.data.employeeName !== undefined && parsed.data.memberId === null) {
     res.status(400).json({ error: "Cần chọn nhân viên hợp lệ khi thay đổi tên nhân viên." });
+    return;
+  }
+  const timeZone = await getBusinessRetentionTimeZone(businessId);
+  if (parsed.data.workDate !== undefined && !isEditableAttendanceDate(parsed.data.workDate, new Date(), timeZone)) {
+    res.status(400).json({ error: "Ngày chấm công phải nằm trong 5 năm gần nhất và không được ở tương lai." });
     return;
   }
   const update: Partial<AttendanceWrite> = {};
