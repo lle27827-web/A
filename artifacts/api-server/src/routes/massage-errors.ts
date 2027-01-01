@@ -190,11 +190,24 @@ function massageErrorMessage(message: string, errorCode: string, operationStage:
     " | Mã yêu cầu: " + requestId + "]";
 }
 
+function isMassageError(error: unknown): error is MassageError {
+  // Do not rely exclusively on instanceof: esbuild can bundle a shared domain
+  // module through more than one import path, producing distinct constructor
+  // identities even though the thrown error has the expected public contract.
+  if (error instanceof MassageError) return true;
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { status?: unknown; message?: unknown };
+  return typeof candidate.status === "number" &&
+    Number.isInteger(candidate.status) &&
+    candidate.status >= 400 && candidate.status <= 599 &&
+    typeof candidate.message === "string";
+}
+
 export function massageHandler(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
   return async (req, res): Promise<void> => {
     try { await handler(req, res); }
     catch (error) {
-      if (error instanceof MassageError) {
+      if (isMassageError(error)) {
         // Expected validation and duplicate-card conflicts stay out of the error log.
         // Unexpected 5xx domain failures must be visible in Vercel logs without
         // recording customer names, phone numbers, payment details, or SQL values.
