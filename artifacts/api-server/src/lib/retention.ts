@@ -416,6 +416,10 @@ async function getBusinessRetentionConfig(businessId: string): Promise<BusinessR
   return { businessId: String(row.business_id), timeZone: String(row.time_zone) };
 }
 
+export async function getBusinessRetentionTimeZone(businessId: string): Promise<string> {
+  return (await getBusinessRetentionConfig(businessId)).timeZone;
+}
+
 async function listBusinessRetentionConfigs(): Promise<BusinessRetentionConfig[]> {
   const result = await withBusinessRegistryClient((client) => client.query(
     `SELECT id::text AS business_id, COALESCE(NULLIF(time_zone, ''), 'Asia/Ho_Chi_Minh') AS time_zone FROM public.businesses WHERE active = true ORDER BY id`,
