@@ -24,6 +24,16 @@ export function formatDate(date: string) {
   return new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00`));
 }
 
+/** Format an absolute timestamp in the viewer's device/browser timezone. */
+export function formatRecordedAt(value: string) {
+  const recordedAt = new Date(value);
+  if (!Number.isFinite(recordedAt.getTime())) return { hm: '—', full: 'Thời gian không hợp lệ' };
+  return {
+    hm: new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(recordedAt),
+    full: new Intl.DateTimeFormat('vi-VN', { dateStyle: 'long', timeStyle: 'short' }).format(recordedAt),
+  };
+}
+
 export function formatShortDate(date: string) {
   const [y, m, d] = date.split('-');
   return d && m && y ? `${d}/${m}/${y}` : date;
