@@ -225,7 +225,7 @@ export default function CardDetailPage() {
                 </strong>
                 <span className="muted">{formatShortDate(payment.paymentDate)} · {formatMinutes(payment.minutes)}</span>
                 <span className="muted">{paymentMethodLabel(payment.paymentMethod)}{payment.sellerName ? ` · Người bán: ${payment.sellerName}` : ' · Người bán: Chưa ghi'}</span>
-                <span className="muted">Ghi lúc {new Date(payment.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</span>
+                <span className="muted">Ghi lúc {new Date(payment.createdAt).toLocaleString('vi-VN')}</span>
               </span>
               <div className="head-actions">
                 <strong className="mono">{formatVnd(payment.amount)}</strong>
