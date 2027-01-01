@@ -229,7 +229,7 @@ export function massageHandler(handler: (req: Request, res: Response) => Promise
         const operationStage = massageOperationStage(req);
         const errorCode = failure?.errorCode ?? "MASSAGE_INTERNAL_ERROR";
         const requestId = massageRequestId(req);
-        req.log.error({
+        req.log?.error({
           requestId,
           ...safeDatabaseDiagnostics(error),
           ...safeErrorTrace(error),
